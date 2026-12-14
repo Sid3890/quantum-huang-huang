@@ -19,7 +19,6 @@
   --angle-45: #ffc02e;
   --angle-90: #e0245e;
   --angle-135: #ff9bd0;
-  --ok: #e7e4dd;
   /* What a scene sits on. Plates set it to --panel. */
   --surface: var(--bg);
 
@@ -42,9 +41,7 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  --space-8: 32px;
   --space-12: 48px;
-  --space-16: 64px;
 
   --radius: 8px;
   --ease: 150ms ease-out;

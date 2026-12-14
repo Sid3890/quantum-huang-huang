@@ -1,76 +1,146 @@
-# Qubit — Quantum Key Distribution Simulator
+# Qubit
 
-Explore BB84 by following individual photons or running experiments with up to 100,000 transmissions. The simulator runs locally, including its fonts, computation and charts. It requires no API keys, accounts, databases or cloud services.
+**An interactive simulator of BB84 quantum key distribution.** See how two people can share a secret key using single photons, and how they can tell when someone is listening.
 
-**For teaching only.** The app simulates idealized quantum states on a classical computer. Do not use the displayed strings as encryption keys.
+![The simulator: a photon reaches Eve, who measures it with a filter she has to guess](docs/simulator.png)
 
-## Run on Windows
+**Track 03: Quantum Cryptography**
 
-Install Node.js 24 with npm. Open PowerShell in the directory containing `package.json` and run the following commands.
+## Team
 
-```powershell
-npm.cmd ci
-npm.cmd run dev
-```
-
-Open [localhost on port 3000](http://localhost:3000) or use the URL Next.js prints if that port is busy. Use Ctrl+C to stop the server. Internet access is needed for dependency installation. The app makes no external data requests.
-
-For a local production rehearsal, stop the development server and run the following.
-
-```powershell
-npm.cmd run build
-npm.cmd start
-```
-
-## Present a 75-second demo
-
-1. Select **Run Live Demo** at the top of the simulator. Leave playback at 1× and keep the tab visible.
-2. Watch 16 photons cross a clean channel. When bases match, Bob reads Alice’s bit. If no bases match, the app reports an unavailable rate.
-3. Watch a second independent run with Eve intercepting every photon. A change in angle marks a disturbed state. Even then, Bob sometimes reads the right bit.
-4. Compare the measured sifted QBER of the 10,000-photon run to the 25% prediction. The decision uses only the sample estimate.
-5. Use Pause, Skip or Replay during the presentation. Exit demo restores the previous settings. Starting a new demo draws new outcomes.
-
-## Explore a run
-
-- The simulator starts with 16 photons and full interception so Eve’s role is visible. Turn Eve off for a clean baseline. Interception and noise are independent.
-- Click a stage to inspect it, or start continuous playback. The stage controls navigate a single recorded history. Replay preserves the data. Reset clears the run while keeping the configuration. Changing protocol settings starts a new history.
-- Choose **Custom** for 1–100,000 photons. Each animated transmission takes 1.5 seconds at 1×. Enable **Fast simulation** for large runs to advance the seven stages in under a second of playback at 1×, after worker computation.
-- **Advanced settings** controls the public sample, the warning threshold and a reproducible educational seed. Disable the seed for Web Crypto randomness.
-- Inspect a column to pause and follow one photon. The table displays 32 columns per page. Paired bits appear in Alice / Bob order. The preparation strip previews up to 32 photons and the public comparison previews 16. The table gives access to every photon.
-- Switch perspective to see a participant’s information at the current step. These are teaching views of a shared local history. They provide no access-control boundary.
-- **Learn BB84** includes a prediction playground. **Experiment Lab** runs independent trials in a worker. Repeat a preset to see variability. The comparison table accumulates trials for CSV and JSON export until cleared or reloaded.
-
-## Verify
-
-```powershell
-npm.cmd run typecheck
-npm.cmd run lint
-npm.cmd test
-npm.cmd run build
-```
-
-Vitest covers state preparation, measurement, sifting, noise, QBER, sampling, visibility, rendered key disclosure, playback, worker messages and stale responses. Statistical tests use deterministic seeds and tolerances.
-
-Run `npm.cmd test -- --project interaction` to exercise the React controls in jsdom. The tests simulate animation frames through all 14 demo scenes, check interception and pause behavior, inspect a paginated photon, predict a measurement and compare lab runs. They supply deterministic results from the same engine and test the worker separately. Check visual spacing, motion smoothness and native browser dialogs in a browser before presenting.
-
-## Project map
-
-| Path | Responsibility |
+| Name | Registration number |
 | --- | --- |
-| `app/` | Next.js App Router, shell, typography, responsive Tailwind and CSS |
-| `engine/quantum.ts`, `random.ts` | BB84 state vectors, Born probabilities, measurement, resend, noise, randomness |
-| `engine/simulate.ts`, `statistics.ts` | Recorded history, sifting, sampling, remaining bits, decisions and statistics |
-| `engine/visibility.ts`, `experiments.ts` | Stage disclosure rules and lab presets |
-| `workers/engine.worker.ts` | One full history or a batch of summaries per request |
-| `state/` | Zustand playback, worker adapter and export functions |
-| `components/` | SVG polarization drawing, Framer Motion, Lucide icons, Recharts, controls, table and lessons |
-| `tests/` | Protocol, playback, worker and rendering tests |
+| Sarvesh S | 25BCE1702 |
+| N Sriram | 25BCE1619 |
+| Abhinandan R | 25BCE5576 |
+| Pothineni Siddharth | 25BCE5478  |
 
-For a future FastAPI or Qiskit integration, replace the transport in `state/compute.ts`. Keep the two contracts `Settings → Run` and `Settings[] → Summary[]`. All states and histories are serializable. The UI uses cumulative counts from each photon and the stored sampling mask, so a replacement service must return the entire ordered history for animated runs.
+## The problem
 
-## Deploy on Vercel
+On an ordinary network, a spy can copy a message and nobody notices. Light behaves differently. A single photon cannot be copied, and measuring it the wrong way changes it.
 
-1. Commit the project and lockfile to a Git repository. Exclude `node_modules`, `.next` and local environment files.
-2. Follow [Vercel’s Git deployment guide](https://vercel.com/docs/git) to import the repository. Choose the folder containing `package.json` as the root and select the Next.js preset.
-3. Use Node.js 24, the package build script `npm run build` and the default Next.js output settings. The script explicitly uses webpack for the bundled Web Worker. No environment variables are required.
-4. Deploy and open the preview. Run an ideal experiment and a full interception experiment. Check that the results differ and the worker finishes. Try the demo and CSV export before sharing the URL.
+The BB84 protocol turns this into an alarm. Alice sends Bob a key one photon at a time. If Eve, the eavesdropper, reads the photons on the way, she leaves errors that Alice and Bob can find. They then throw the key away before using it.
+
+Qubit shows this happening, in plain words, for people with no physics background.
+
+## How it meets the brief
+
+| Requirement | Where to see it |
+| --- | --- |
+| Photon polarization states travel from Alice to Bob in rectilinear (+) and diagonal (×) bases | Simulator. Each photon is drawn as a line at its real angle: 0°, 45°, 90° or 135°. |
+| An interactive Eve (eavesdropper) mode | The **EVE ON / EVE OFF** switch, and a dial for how much of the light she reads. Both work during a run. |
+| A visible reveal of how intercept and resend collapses states and spikes the error rate (QBER) | The photon turns to fit Eve's filter, the beam breaks up after her, and the error rate rises from 0% to about 25%. |
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20.19 or later in version 20, 22.13 or later in version 22, or version 24 and above.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+For the production version:
+
+```bash
+npm run build
+npm start
+```
+
+The first run needs an internet connection to install packages and download the fonts. The simulation itself runs entirely in the browser. There are no accounts, API keys or databases.
+
+On Windows, if PowerShell blocks `npm`, use `npm.cmd` instead.
+
+## A two-minute tour
+
+1. Watch the short opening, or press **Start the simulation** to skip it.
+2. Press **Send photons** with Eve on. The first two photons are explained step by step under Alice, Eve and Bob. The rest stream past in about six seconds.
+3. Read the result. About a quarter of the kept bits are wrong, so the key is rejected.
+4. Press **Try it without Eve**. There are no errors, so the key looks safe.
+5. Open **How it works** for six short lessons, or **Experiments** to test questions such as "Can Eve hide by reading only some of the light?"
+
+In a hurry? **Skip to result** finishes a run at once.
+
+## What is inside
+
+**Simulator.** Send 20 to 1,000 photons, pause at any moment, or send one at a time. Switch Eve on or off during a run. Settings cover speed, channel noise, the share of bits checked, the error limit and a repeatable seed. **See every photon** lists what happened to each one.
+
+![The result when Eve is listening: the error rate is far over the limit](docs/result.png)
+
+**How it works.** Six lessons on real simulated photons: light, filters, matches, Eve, errors, and a final one where you predict what Bob reads.
+
+**Experiments.** Six questions, each answered directly with one picture. They use up to 100,000 photons in a run. Every run can be exported as CSV or JSON.
+
+![An experiment comparing how much Eve reads with how noisy the line is](docs/experiments.png)
+
+## The protocol
+
+1. **Prepare.** For each photon, Alice picks a random bit and a random filter (basis). Together they set the photon's angle.
+
+   | Bit | Rectilinear (+) | Diagonal (×) |
+   | --- | --- | --- |
+   | 0 | 0° | 45° |
+   | 1 | 90° | 135° |
+
+2. **Intercept and resend.** If Eve is listening, she guesses a filter, measures the photon and sends Bob a new one set to what she saw.
+3. **Measure.** Bob also picks a random filter. If it matches the photon's, he reads the correct bit. If not, his result is random and the photon takes a new angle (collapse).
+4. **Sift.** Alice and Bob compare filters, never bits, and keep only the photons where their filters matched. That is about half.
+5. **Check.** They reveal a random sample of the kept bits and count the errors. Those bits are then discarded.
+6. **Decide.** If the error rate is above 11%, they abort. Otherwise the remaining bits can become a key.
+
+### Why Eve causes 25% errors
+
+Eve picks the wrong filter half the time. When she does, Bob's reading becomes a coin flip, so it is wrong half the time. Half of a half is one in four.
+
+If Eve reads a fraction *p* of the photons and the channel flips a fraction *n* of Bob's readings, the expected error rate is:
+
+```
+QBER = n + p/4 − np/2
+```
+
+With no noise and Eve reading everything, this gives 25%. With neither, it gives 0%. Errors appear by chance, so a single run lands near the expected value rather than exactly on it.
+
+### What the simulator leaves out
+
+This is a teaching tool. Do not use its output as a real encryption key.
+
+- It is an ideal model run on an ordinary computer, not on quantum hardware. Photons are never lost, and sources and detectors are perfect apart from the noise you add.
+- Eve only uses intercept and resend. Other attacks are not modelled.
+- Error correction and privacy amplification, which a real system needs before using a key, are not included.
+- Alice and Bob's public conversation is assumed to be authenticated, so Eve can listen to it but not change it.
+
+## Built with
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Zustand. The scene is drawn with the Canvas 2D API. Tests use Vitest.
+
+```
+app/          Page shell, global styles and design tokens
+components/   The scene, controls, lessons, experiments and wording
+engine/       The BB84 simulation, with no interface code
+state/        Playback, photon timing, worker requests and export
+workers/      Web Worker that keeps large runs off the main thread
+tests/        Protocol, playback, worker and interface tests
+docs/         Screenshots used in this file
+```
+
+The engine is separate from the interface. `simulate()` in `engine/simulate.ts` takes the settings and returns every photon with a summary. The same seed always gives the same run. Without a seed, randomness comes from the browser's Web Crypto API.
+
+## Tests
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+```
+
+The protocol tests check, at 10,000 photons, that:
+
+- without Eve or noise, the error rate is exactly 0%
+- with Eve reading everything, it is between 23% and 27%
+- about half of the photons survive sifting
+
+## Accessibility
+
+Every control can be reached with the keyboard. Angles are shown as lines as well as colors, and errors are marked by more than color. If your system asks for reduced motion, the animations are replaced with still steps.

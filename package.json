@@ -11,13 +11,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "framer-motion": "^12.23.0",
     "lucide-react": "^0.562.0",
     "next": "^16.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-is": "^19.2.0",
-    "recharts": "^3.6.0",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
@@ -34,5 +31,9 @@
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0"
+  },
+  "description": "An interactive BB84 quantum key distribution simulator",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24.0.0"
   }
 }

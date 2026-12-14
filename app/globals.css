@@ -443,7 +443,7 @@ nav .chosen {
   background: var(--surface);
   pointer-events: none;
 }
-/* Eve's copy carries her ring, whatever its color. */
+/* The photon Eve resends carries her ring, whatever its color. */
 .flight.touched {
   outline: 2px solid var(--signal);
   outline-offset: 3px;

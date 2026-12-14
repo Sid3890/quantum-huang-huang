@@ -60,7 +60,7 @@ export function notes(p: Photon, phase: Phase, settled: boolean): Notes {
       return {
         lines,
         who: "Eve",
-        passing: "Eve sends Bob a copy (intercept and resend).",
+        passing: "Eve sends Bob a new photon (intercept and resend).",
       };
   }
   lines.Bob = [`Uses the ${filter[p.bob.basis]} filter`];
