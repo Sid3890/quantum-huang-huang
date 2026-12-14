@@ -4,7 +4,7 @@ import { experiments } from "@/engine/experiments";
 import { compute } from "@/state/compute";
 import { download, type Result } from "@/state/export";
 import { fmt, pct } from "./common";
-import { Lines } from "./Analytics";
+import { Lines } from "./Lines";
 export function Lab({ active }: { active: boolean }) {
   const [selected, select] = useState(0),
     [busy, setBusy] = useState(false),
@@ -151,7 +151,7 @@ export function Lab({ active }: { active: boolean }) {
             </div>
             <p className="legend">
               Observed values use all sifted bits. Wilson 95% intervals estimate
-              the underlying error probability. Decisions use only the 25%
+              the underlying error probability. Decisions use only the 50%
               public sample and an 11% educational threshold.
             </p>
             {active && latest.length > 1 && (

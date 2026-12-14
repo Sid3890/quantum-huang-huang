@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import Page from "@/app/page";
 import { simulate, type Settings } from "@/engine/simulate";
-import { demoSteps, useSim } from "@/state/playback";
+import { useSim } from "@/state/playback";
 
 vi.mock("@/state/compute", () => ({
   compute: async (settings: Settings | Settings[]) =>
@@ -37,6 +37,12 @@ beforeEach(() => {
     vi.fn(() => 1),
   );
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  HTMLCanvasElement.prototype.getContext = () => null;
 });
 afterEach(() => {
   cleanup();
@@ -57,140 +63,106 @@ const change = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
 const flight = () => document.querySelector<HTMLElement>(".flight");
 const caption = () => document.querySelector(".caption")?.textContent;
+const rows = () =>
+  document.querySelectorAll(".photonList tbody tr:not(.note)").length;
+const key = (k: string) =>
+  act(() => void fireEvent.keyDown(document.body, { key: k }));
 
-it("lets the user inspect the first step without starting playback", async () => {
+it("follows a photon through Eve to Bob and explains each stage", async () => {
+  useSim.getState().configure({ seed: 42 });
   render(<Page />);
-  await click(field("Pick bits"));
-  expect(screen.queryByText("Resume")).toBeTruthy();
-  expect(document.querySelectorAll(".cells b")).toHaveLength(16);
-  await click(field("Next step"));
-  expect(document.querySelectorAll(".cells span")).toHaveLength(16);
-  await click(field("Next step"));
-  expect(document.querySelectorAll(".cells .wheel")).toHaveLength(16);
-  await click(field("Previous step"));
-  expect(document.querySelectorAll(".cells .wheel")).toHaveLength(0);
-});
-
-it("shows the first photon on entry, then stops at Eve, resends and pauses", async () => {
-  render(<Page />);
-  await click(field("Send"));
-  expect(flight()?.style.left).toBe("14%");
-  await press("Resume");
-  tick(600);
-  expect(flight()?.style.left).toBe("50%");
-  expect(flight()?.classList.contains("measuring")).toBe(true);
-  const initial = document
-    .querySelector(".flight .wheel")
-    ?.getAttribute("title");
-  expect(initial).toContain(useSim.getState().run!.photons[0].alice.ket);
+  expect(flight()).toBeNull();
+  await press("Send photons");
+  const { photons } = useSim.getState().run!;
+  tick(100);
+  expect(caption()).toContain("Alice sends a " + photons[0].alice.bit);
+  tick(500);
+  expect(flight()?.dataset.phase).toBe("eve");
+  expect(flight()?.style.transform).toContain("50cqw");
+  expect(caption()).toContain("Eve guessed");
   await press("Pause");
-  expect(document.querySelector(".channel")?.getAttribute("data-status")).toBe(
-    "Paused",
-  );
   const frozen = flight()?.style.transform;
-  tick(500);
+  tick(5000);
   expect(flight()?.style.transform).toBe(frozen);
-  expect(flight()?.style.left).toBe("50%");
   await press("Resume");
-  tick(500);
-  expect(parseFloat(flight()!.style.left)).toBeGreaterThan(50);
-  expect(
-    document.querySelector(".flight .wheel")?.getAttribute("title"),
-  ).toContain(useSim.getState().run!.photons[0].eve!.ket);
-  tick(400);
-  expect(caption()).toContain("#1");
+  tick(700);
+  expect(flight()?.dataset.phase).toBe("resend");
+  tick(900);
+  expect(caption()).toContain("Bob used");
+  tick(1200);
+  expect(rows()).toBe(1);
   await press("Reset");
   expect(flight()).toBeNull();
+  expect(rows()).toBe(0);
 });
 
-it("runs every scene, shows both channels and restores the original controls", async () => {
-  let now = 0;
-  let boundary = 0;
-  let serial = 0;
-  const callbacks = new Map<number, FrameRequestCallback>();
-  vi.spyOn(performance, "now").mockImplementation(() => now);
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callbacks.set(++serial, callback);
-    return serial;
-  });
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => callbacks.delete(id));
+it("catches Eve, and accepts the key without her", async () => {
+  useSim.getState().configure({ seed: 42, count: 1000 });
   render(<Page />);
-  change("Number of photons", "32");
-  change("Animation speed", "2×");
-  await press("Watch the demo");
-  for (const [index, [, stage, time]] of demoSteps.entries()) {
-    expect(caption()).toContain("Demo " + (index + 1) + "/14");
-    expect(!!document.querySelector(".participant.Eve")).toBe(index >= 8);
-    expect(!!document.querySelector(".communicating")).toBe(
-      stage === 5 || stage === 6,
-    );
-    if (index === 6) expect(caption()).toContain("Across all kept bits: 0.00%");
-    if (index === 13) {
-      expect(caption()).toContain("Someone may be listening");
-      expect(useSim.getState().sent).toBe(10000);
-    }
-    boundary += time;
-    act(() => {
-      while (now < boundary) {
-        now += 17;
-        const batch = [...callbacks.values()];
-        callbacks.clear();
-        for (const callback of batch) callback(now);
-      }
-    });
-  }
-  expect(screen.getByText("Complete")).toBeTruthy();
-  expect(now).toBeGreaterThanOrEqual(75000);
-  expect(now).toBeLessThan(75017);
-  await click(field("Replay demo"));
-  await press("Pause");
-  await press("Skip");
-  expect(caption()).toContain("2/14");
-  await press("Exit demo");
-  expect((field("Number of photons") as HTMLSelectElement).value).toBe("32");
-  expect((field("Animation speed") as HTMLSelectElement).value).toBe("2×");
-}, 15000);
-
-it("preserves a paused run when switching views and tabs", async () => {
-  render(<Page />);
-  await click(field("Eve mode"));
-  expect(document.querySelector(".participant.Eve")).toBeNull();
-  await press("Send photons");
-  tick(400);
-  await press("Experiments");
-  tick(5000);
-  await press("Simulator");
-  expect(screen.getByText("Resume")).toBeTruthy();
-  act(() => useSim.setState({ view: "Bob" }));
-  expect(document.querySelector(".cells")).toBeNull();
-  await press("Return to observer controls");
-  expect(document.querySelector(".cells")).toBeTruthy();
-  await click(field("Expand channel"));
-  fireEvent.keyDown(window, { key: "Escape" });
-  expect(document.querySelector(".expanded")).toBeNull();
-});
-
-it("can inspect the last page and open a photon during a fast run", async () => {
-  render(<Page />);
-  change("Number of photons", "Custom");
-  change("Custom photon count", "75");
-  await press("Advanced settings");
-  change("Kept bits used for the check", "50");
-  await click(field("Educational seed"));
-  await press("Done");
-  await click(field("Fast simulation"));
-  await press("Send photons");
-  tick(850);
-  expect(screen.queryByText("Complete")).toBeTruthy();
-  expect(useSim.getState().run?.summary.count).toBe(75);
-  await click(field("Next page"));
-  await click(field("Next page"));
-  await click(field("Inspect photon 75 Photon"));
-  expect(document.querySelector("dialog[open]")?.textContent).toContain(
-    "Photon #75",
+  await press("Skip to result");
+  expect(screen.getByRole("status").textContent).toContain(
+    "Someone may be listening",
   );
-  await click(field("Close"));
-  expect(document.querySelector("dialog")).toBeNull();
+  await click(field("Eve"));
+  expect(screen.getByText("EVE OFF")).toBeTruthy();
+  expect(document.querySelector(".scene.alone")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("");
+  await press("Skip to result");
+  expect(screen.getByRole("status").textContent).toContain("looks safe");
+  expect(document.querySelector(".rate")?.textContent).toBe("0.0%");
+  expect(rows()).toBe(40);
+  await press("Show all 1,000");
+  expect(rows()).toBe(1000);
+});
+
+it("notes when Eve is switched on during a run", async () => {
+  useSim.getState().configure({ seed: 42, eve: false });
+  render(<Page />);
+  await press("Send one");
+  tick(5000);
+  await click(field("Eve"));
+  await press("Send one");
+  tick(5000);
+  expect(document.querySelector(".photonList")?.textContent).toContain(
+    "Eve enabled at photon 2",
+  );
+  expect(useSim.getState().run!.summary.intercepted).toBe(99);
+});
+
+it("plays, steps and resets from the keyboard", async () => {
+  render(<Page />);
+  key("ArrowRight");
+  tick(5000);
+  expect(useSim.getState()).toMatchObject({ status: "paused", sent: 1 });
+  key(" ");
+  expect(useSim.getState().status).toBe("running");
+  key("r");
+  expect(useSim.getState().status).toBe("idle");
+  await press("How it works");
+  key(" ");
+  expect(useSim.getState().status).toBe("idle");
+});
+
+it("opens a photon's story and pauses when leaving the simulator", async () => {
+  useSim.getState().configure({ seed: 42 });
+  render(<Page />);
+  await press("Settings");
+  change("Photons to send", "20");
+  change("Speed", "2×");
+  await press("Done");
+  expect(useSim.getState().speed).toBe(2);
+  await press("Send photons");
+  tick(4000);
+  await press("Experiments");
+  expect(useSim.getState().status).toBe("paused");
+  await press("Simulator");
+  await click(field("Photon 1"));
+  expect(document.querySelector(".note")?.textContent).toContain(
+    "Alice sent a",
+  );
+  await press("Settings");
+  change("Channel noise", "5");
+  expect(useSim.getState()).toMatchObject({ status: "idle", run: null });
 });
 
 it("checks a playground prediction and resets it after a basis change", async () => {

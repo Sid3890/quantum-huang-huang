@@ -1,242 +1,120 @@
 import { create } from "zustand";
-import type { Viewer } from "../engine/visibility";
-import { defaults, type Run, type Settings } from "../engine/simulate";
-import { compute } from "./compute";
-export type View = Viewer;
-export type Status =
-  "Ready" | "Preparing" | "Running" | "Paused" | "Complete" | "Failed";
-export const stages = [
-  "Ready",
-  "Pick bits",
-  "Pick filters",
-  "Prepare light",
-  "Send",
-  "Keep matches",
-  "Check errors",
-  "Make the key",
-];
-export const demoSteps = [
-  [
-    0,
-    0,
-    4200,
-    "Alice wants to share a secret key with Bob. First, nobody is listening.",
-  ],
-  [0, 1, 2600, "Alice picks 16 random bits. Each is a 0 or a 1."],
-  [
-    0,
-    2,
-    2400,
-    "For each bit she picks a random filter: upright (+) or diagonal (×).",
-  ],
-  [0, 3, 2600, "The bit and the filter set the angle of each photon."],
-  [
-    0,
-    4,
-    13600,
-    "Bob does not know her filters, so he guesses one for each photon.",
-  ],
-  [
-    0,
-    5,
-    3500,
-    "They compare filters in public and keep only the photons where both match.",
-  ],
-  [
-    0,
-    6,
-    4000,
-    "They compare a few of the kept bits. They all agree, so nothing disturbed the light.",
-  ],
-  [
-    0,
-    7,
-    2900,
-    "The bits they compared are thrown away. The rest become the secret key.",
-  ],
-  [
-    1,
-    3,
-    3600,
-    "Now Eve listens in. She measures every photon and sends Bob a replacement.",
-  ],
-  [
-    1,
-    4,
-    19200,
-    "When Eve guesses the wrong filter, the angle changes and Bob may read the wrong bit.",
-  ],
-  [
-    1,
-    5,
-    3300,
-    "Again they keep only the photons where Alice’s and Bob’s filters match.",
-  ],
-  [
-    1,
-    6,
-    3300,
-    "They compare a few bits. With so few photons, they could still miss Eve.",
-  ],
-  [
-    2,
-    6,
-    5200,
-    "So try 10,000 photons. Eve’s wrong guesses spoil about 1 in 4 kept bits.",
-  ],
-  [
-    2,
-    7,
-    4600,
-    "That is far above the 11% limit, so they throw the key away before using it.",
-  ],
-] as const;
+import {
+  defaults,
+  simulate,
+  type Run,
+  type Settings,
+} from "../engine/simulate";
+import { duration } from "./timeline";
+
+export type Status = "idle" | "running" | "paused" | "done";
 interface Playback {
   settings: Settings;
-  view: View;
   status: Status;
   run: Run | null;
-  stage: number;
-  elapsed: number;
+  /** Photons that have finished their trip. */
   sent: number;
+  /** Time spent on the current photon, in ms at normal speed. */
+  elapsed: number;
   speed: number;
-  fast: boolean;
-  demo: Run[] | null;
-  scene: number;
-  prior: Pick<Playback, "settings" | "view" | "fast" | "speed"> | null;
-  revision: number;
+  /** The current photon was sent with Step and stops when it lands. */
+  stepping: boolean;
 }
 interface Actions {
   configure: (changes: Partial<Settings>) => void;
-  reset: () => void;
-  start: (target?: number, asDemo?: boolean) => Promise<void>;
-  jump: (stage: number) => void;
+  setEve: (eve: boolean) => void;
+  setSpeed: (speed: number) => void;
   toggle: () => void;
-  replay: () => void;
-  skip: () => void;
+  step: () => void;
+  finish: () => void;
+  reset: () => void;
   tick: (ms: number) => void;
 }
-const initial = {
-  prior: null,
-  status: "Ready" as Status,
+const idle = {
+  status: "idle" as Status,
   run: null,
-  stage: 0,
   sent: 0,
   elapsed: 0,
-  demo: null,
-  scene: 0,
+  stepping: false,
 };
-function position(run: Run, stage: number) {
-  return { run, stage, sent: stage > 4 ? run.photons.length : 0, elapsed: 0 };
-}
-function scenePosition(demo: Run[], scene: number) {
-  const [run, stage] = demoSteps[scene];
-  return { ...position(demo[run], stage), scene, settings: demo[run].settings };
-}
-export const duration = (s: Playback) =>
-  s.demo
-    ? demoSteps[s.scene][2]
-    : s.fast
-      ? 120
-      : s.stage === 4
-        ? s.settings.count * 1500
-        : 2400;
+/** Every run gets a seed, so a mid-run change can rebuild it identically. */
+const begin = (settings: Settings) =>
+  simulate({
+    ...settings,
+    seed: settings.seed ?? Math.floor(Math.random() * 4294967296),
+  });
+
 export const useSim = create<Playback & Actions>((set, get) => ({
-  ...initial,
+  ...idle,
   settings: defaults,
   speed: 1,
-  view: "Observer",
-  fast: false,
-  revision: 0,
-  reset: () =>
-    set((s) => ({ ...initial, ...s.prior, revision: s.revision + 1 })),
   configure: (changes) =>
-    set((s) => ({
-      ...initial,
-      settings: { ...s.settings, ...changes },
-      revision: s.revision + 1,
-    })),
-  start: async (target, asDemo = false) => {
-    const { settings, view, speed, fast } = get();
-    const prior = get().prior ?? { settings, view, speed, fast };
-    const revision = get().revision + 1;
+    set((s) => ({ ...idle, settings: { ...s.settings, ...changes } })),
+  setSpeed: (speed) => set({ speed }),
+  setEve: (eve) => {
+    const { run, status, sent, elapsed, settings } = get();
+    if (eve === settings.eve) return;
+    if (!run || status === "done") return get().configure({ eve });
+    // The photon already in flight keeps its outcome.
+    const at = sent + (elapsed > 0 ? 1 : 0);
+    const changes = (run.settings.changes ?? []).filter((c) => c.at < at);
     set({
-      ...initial,
-      status: "Preparing",
-      revision,
-      ...(asDemo ? { prior, view: "Observer", speed: 1, fast: false } : {}),
+      settings: { ...settings, eve },
+      run:
+        at < run.photons.length
+          ? simulate({ ...run.settings, changes: [...changes, { at, eve }] })
+          : run,
     });
-    try {
-      if (asDemo) {
-        const demo = await Promise.all(
-          [
-            { ...defaults, eve: false },
-            defaults,
-            { ...defaults, count: 10000 },
-          ].map((c) => compute(c)),
-        );
-        if (get().revision === revision)
-          set({ ...scenePosition(demo, 0), demo, status: "Running" });
-      } else {
-        const run = await compute(get().settings);
-        if (get().revision === revision)
-          set({
-            ...position(run, target ?? 1),
-            status: target === undefined ? "Running" : "Paused",
-          });
-      }
-    } catch {
-      if (get().revision === revision) set({ status: "Failed" });
-    }
-  },
-  jump: (stage) => {
-    const { run, start, reset } = get();
-    if (stage < 1) return reset();
-    if (!run) {
-      void start(stage);
-      return;
-    }
-    set({ ...position(run, Math.min(stage, 7)), status: "Paused" });
   },
   toggle: () => {
-    const { status, start, replay } = get();
-    if (status === "Complete") replay();
-    else if (status === "Ready" || status === "Failed") void start();
-    else if (status !== "Preparing")
-      set({ status: status === "Running" ? "Paused" : "Running" });
-  },
-  replay: () => {
-    const { demo, run } = get();
-    if (run)
+    const { status, settings } = get();
+    if (status === "idle" || status === "done")
+      set({ ...idle, run: begin(settings), status: "running" });
+    else
       set({
-        ...(demo ? scenePosition(demo, 0) : position(run, 1)),
-        status: "Running",
+        status: status === "running" ? "paused" : "running",
+        stepping: false,
       });
   },
-  skip: () => {
-    const { demo, scene } = get();
-    if (!demo) return;
-    if (scene + 1 < demoSteps.length) set(scenePosition(demo, scene + 1));
-    else set({ status: "Complete" });
+  step: () => {
+    const { status, settings } = get();
+    if (status === "idle")
+      set({
+        ...idle,
+        run: begin(settings),
+        status: "running",
+        stepping: true,
+      });
+    else if (status === "paused") set({ status: "running", stepping: true });
   },
+  finish: () => {
+    const { run, settings } = get();
+    const full = run ?? begin(settings);
+    set({ ...idle, run: full, sent: full.photons.length, status: "done" });
+  },
+  reset: () => set(idle),
   tick: (ms) => {
     const s = get();
-    if (!s.run || s.status !== "Running") return;
-    const elapsed = s.elapsed + ms * s.speed;
-    const total = duration(s);
-    if (elapsed >= total) {
-      if (s.demo) s.skip();
-      else if (s.stage === 7) set({ status: "Complete" });
-      else set(position(s.run, s.stage + 1));
-      if (elapsed > total && get().status === "Running")
-        get().tick((elapsed - total) / s.speed);
-    } else
-      set({
-        elapsed,
-        sent:
-          s.stage === 4
-            ? Math.floor((elapsed * s.settings.count) / total)
-            : s.sent,
-      });
+    if (!s.run || s.status !== "running") return;
+    const { photons } = s.run;
+    let { sent, elapsed } = s;
+    elapsed += ms * s.speed;
+    while (sent < photons.length) {
+      const total = duration(photons[sent], photons.length, s.stepping);
+      if (elapsed < total) break;
+      elapsed -= total;
+      sent++;
+      if (s.stepping) {
+        set({
+          sent,
+          elapsed: 0,
+          stepping: false,
+          status: sent === photons.length ? "done" : "paused",
+        });
+        return;
+      }
+    }
+    if (sent === photons.length) set({ sent, elapsed: 0, status: "done" });
+    else set({ sent, elapsed });
   },
 }));

@@ -1,15 +1,11 @@
 import { useState } from "react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { useSim } from "@/state/playback";
 import { Modal, Select, Slider, fmt } from "./common";
-import {
-  ChevronRight,
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  RotateCcw,
-} from "lucide-react";
-const counts = [8, 16, 32, 64, 128, 256, 1024];
+
+const counts = [20, 50, 100, 500, 1000];
+const speeds = [0.25, 0.5, 1, 2, 4];
+
 function Toggle({
   active,
   onClick,
@@ -31,98 +27,89 @@ function Toggle({
     </button>
   );
 }
-export function Controls() {
-  const s = useSim((x) => x.settings),
-    configure = useSim((x) => x.configure),
-    fast = useSim((x) => x.fast),
-    demo = useSim((x) => !!x.demo);
-  const [advanced, open] = useState(false),
-    [custom, setCustom] = useState(false);
-  const view = useSim((x) => x.view);
-  const isCustom = (custom && !demo) || !counts.includes(s.count);
-  if (view !== "Observer")
-    return (
-      <aside className="panel stack">
-        <h2>{view}’s notebook</h2>
-        <p>
-          {view === "Alice"
-            ? "You know the bits and preparation bases you chose. Bob’s readouts remain private except for the public sample."
-            : view === "Bob"
-              ? "You know each basis you used and the bit you recorded. Alice’s preparation is private until public discussion."
-              : "You know the basis and outcome of your own measurements. You can listen to public discussion without changing it."}
-        </p>
-        <h3>Public discussion</h3>
-        <p>
-          Step 5 reveals the bases. Step 6 reveals only sampled bits. Dashes in
-          the comparison table indicate unavailable data.
-        </p>
-        <button
-          className="advanced mt-auto"
-          onClick={() => useSim.setState({ view: "Observer" })}
-        >
-          Return to observer controls
-          <ChevronRight size={15} />
-        </button>
-      </aside>
-    );
+export function EveSwitch() {
+  const eve = useSim((s) => s.settings.eve),
+    setEve = useSim((s) => s.setEve);
   return (
-    <aside className="panel settings">
-      <fieldset disabled={demo}>
-        <div className="eveGroup">
-          <div className="flex justify-between items-center">
-            <h2>Eve, the eavesdropper</h2>
-            <Toggle
-              label="Eve mode"
-              active={s.eve}
-              onClick={() => configure({ eve: !s.eve })}
-            />
-          </div>
-          <span className={"mono " + (s.eve ? "signal" : "muted")}>
-            {s.eve ? "EVE ON" : "EVE OFF"}
-          </span>
-          <p>
-            {s.eve
-              ? "Eve measures photons on the way and sends Bob replacements."
-              : "Nobody is listening. Turn Eve on to see what changes."}
-          </p>
-          <Slider
-            label="Photons Eve intercepts"
-            value={s.eve ? s.interception : 0}
-            max={100}
-            color="var(--signal)"
-            disabled={!s.eve}
-            onChange={(interception) => configure({ interception })}
+    <div className="eveSwitch">
+      <span className={"mono " + (eve ? "signal" : "muted")}>
+        {eve ? "EVE ON" : "EVE OFF"}
+      </span>
+      <Toggle label="Eve" active={eve} onClick={() => setEve(!eve)} />
+    </div>
+  );
+}
+export function Transport() {
+  const status = useSim((s) => s.status),
+    { toggle, step, finish, reset } = useSim.getState();
+  const [advanced, open] = useState(false);
+  const running = status === "running",
+    done = status === "done";
+  return (
+    <div className="transport">
+      <button className="primary" onClick={toggle}>
+        {running ? (
+          <Pause size={16} />
+        ) : done ? (
+          <RotateCcw size={16} />
+        ) : (
+          <Play size={16} />
+        )}
+        {
+          {
+            idle: "Send photons",
+            running: "Pause",
+            paused: "Resume",
+            done: "Send again",
+          }[status]
+        }
+      </button>
+      <button className="quiet" onClick={step} disabled={running || done}>
+        Send one
+      </button>
+      <button className="quiet" onClick={finish} disabled={done}>
+        Skip to result
+      </button>
+      <button className="quiet" onClick={reset} disabled={status === "idle"}>
+        Reset
+      </button>
+      <button
+        className="quiet"
+        onClick={() => {
+          if (running) toggle();
+          open(true);
+        }}
+      >
+        Settings
+      </button>
+      {advanced && <SettingsDialog close={() => open(false)} />}
+    </div>
+  );
+}
+function SettingsDialog({ close }: { close: () => void }) {
+  const s = useSim((x) => x.settings),
+    speed = useSim((x) => x.speed),
+    { configure, setSpeed } = useSim.getState();
+  return (
+    <Modal title="Settings" close={close}>
+      <div className="stack">
+        <div className="choose">
+          <span>Photons to send</span>
+          <Select
+            label="Photons to send"
+            value={fmt(s.count)}
+            options={counts.map(fmt)}
+            onChange={(v) => configure({ count: Number(v.replace(",", "")) })}
           />
         </div>
-        <div className="photons">
-          <span>Photons to send {isCustom && <small>· 1–100,000</small>}</span>
-          <div className="flex items-center gap-2">
-            <Select
-              value={isCustom ? "Custom" : fmt(s.count)}
-              label="Number of photons"
-              options={[...counts.map(fmt), "Custom"]}
-              onChange={(v) => {
-                setCustom(v === "Custom");
-                if (v !== "Custom")
-                  configure({ count: Number(v.replace(",", "")) });
-              }}
-            />
-            {isCustom && (
-              <input
-                key={String(demo) + String(demo ? s.count : "")}
-                aria-label="Custom photon count"
-                type="number"
-                min="1"
-                max="100000"
-                defaultValue={s.count}
-                onChange={(e) => {
-                  if (e.target.validity.valid && e.target.value)
-                    configure({ count: +e.target.value });
-                }}
-                onBlur={(e) => (e.target.value = String(s.count))}
-              />
-            )}
-          </div>
+        <div className="choose">
+          <span>Speed</span>
+          <Select
+            label="Speed"
+            value={speed + "×"}
+            options={speeds.map((v) => v + "×")}
+            onChange={(v) => setSpeed(parseFloat(v))}
+          />
         </div>
         <Slider
           label="Channel noise"
@@ -130,32 +117,16 @@ export function Controls() {
           max={20}
           onChange={(noise) => configure({ noise })}
         />
-        <div className="flex justify-between items-center">
-          Skip the animation
-          <Toggle
-            label="Fast simulation"
-            active={fast}
-            onClick={() =>
-              useSim.setState((state) => ({
-                fast: !fast,
-                elapsed:
-                  state.stage === 4
-                    ? (state.sent / state.settings.count) *
-                      (fast ? state.settings.count * 1500 : 120)
-                    : 0,
-              }))
-            }
-          />
-        </div>
-        <button className="advanced" onClick={() => open(true)}>
-          Advanced settings
-          <ChevronRight className="ml-auto" size={16} />
-        </button>
-      </fieldset>
-      {advanced && (
-        <Modal title="Advanced settings" close={() => open(false)}>
+        <details className="advanced">
+          <summary>Advanced</summary>
           <div className="stack">
-            <p>Changing the experiment resets the current run.</p>
+            <Slider
+              label="Photons Eve intercepts"
+              value={s.interception}
+              max={100}
+              color="var(--signal)"
+              onChange={(interception) => configure({ interception })}
+            />
             <Slider
               label="Kept bits used for the check"
               value={s.sample}
@@ -165,17 +136,17 @@ export function Controls() {
             <Slider
               label="Error limit"
               value={s.threshold}
-              max={100}
+              max={50}
               onChange={(threshold) => configure({ threshold })}
             />
             <p>
               11% is the usual limit for this method. Real systems work out
-              their own limit.
+              their own.
             </p>
             <div className="flex justify-between items-center">
               Repeat the same random run
               <Toggle
-                label="Educational seed"
+                label="Repeat the same random run"
                 active={s.seed !== undefined}
                 onClick={() =>
                   configure({ seed: s.seed === undefined ? 42 : undefined })
@@ -184,7 +155,7 @@ export function Controls() {
             </div>
             {s.seed !== undefined && (
               <label>
-                Seed (0–4294967295)
+                Seed
                 <input
                   className="mt-2"
                   type="number"
@@ -199,95 +170,13 @@ export function Controls() {
                 />
               </label>
             )}
-            <button className="primary" onClick={() => open(false)}>
-              Done
-            </button>
           </div>
-        </Modal>
-      )}
-    </aside>
-  );
-}
-export function Transport() {
-  const status = useSim((s) => s.status),
-    stage = useSim((s) => s.stage),
-    demo = useSim((s) => !!s.demo),
-    speed = useSim((s) => s.speed);
-  const { toggle, jump, skip, replay, reset } = useSim.getState();
-  const running = status === "Running",
-    busy = status === "Preparing",
-    completed = status === "Complete";
-  return (
-    <div className="transport">
-      <button className="primary" onClick={toggle} disabled={busy}>
-        {running ? (
-          <Pause size={16} />
-        ) : completed ? (
-          <RotateCcw size={17} />
-        ) : (
-          <Play size={16} />
-        )}
-        {running
-          ? "Pause"
-          : busy
-            ? "Preparing…"
-            : completed
-              ? "Replay"
-              : status === "Paused"
-                ? "Resume"
-                : status === "Failed"
-                  ? "Retry"
-                  : "Send photons"}
-      </button>
-      {demo ? (
-        <>
-          <button className="secondary" onClick={skip} disabled={completed}>
-            Skip <SkipForward size={15} />
-          </button>
-          <button
-            className="icon"
-            title="Replay demo"
-            aria-label="Replay demo"
-            onClick={replay}
-          >
-            <RotateCcw size={16} />
-          </button>
-        </>
-      ) : (
-        <>
-          <button
-            className="icon"
-            title="Previous step"
-            aria-label="Previous step"
-            disabled={stage <= 1}
-            onClick={() => jump(stage - 1)}
-          >
-            <SkipBack size={16} />
-          </button>
-          <button
-            className="icon"
-            title="Next step"
-            aria-label="Next step"
-            disabled={busy || stage === 7}
-            onClick={() => jump(stage + 1)}
-          >
-            <SkipForward size={16} />
-          </button>
-        </>
-      )}
-      {(stage > 0 || demo) && (
-        <button className="secondary" onClick={reset}>
-          {demo ? "Exit demo" : "Reset"}
+        </details>
+        <p>Changing anything except speed starts a new run.</p>
+        <button className="primary" onClick={close}>
+          Done
         </button>
-      )}
-      <div className="ml-auto">
-        <Select
-          label="Animation speed"
-          value={speed + "×"}
-          options={["0.25×", "0.5×", "1×", "1.5×", "2×", "4×", "8×"]}
-          onChange={(v) => useSim.setState({ speed: parseFloat(v) })}
-        />
       </div>
-    </div>
+    </Modal>
   );
 }

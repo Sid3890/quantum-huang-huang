@@ -13,8 +13,8 @@ export function verdict(s: Summary) {
     return "Someone may be listening. Do not use this key.";
   if (!s.remaining) return "No bits are left for a key. Send more photons.";
   if (s.compared < 10)
-    return "Few errors found, but this check is too small to be sure.";
-  return "Few errors found. The key looks safe.";
+    return "Few errors, but this check is too small to trust.";
+  return "Few errors. The key looks safe.";
 }
 export const describeState = (s: State) =>
   "Bit " +

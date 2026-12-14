@@ -20,15 +20,3 @@ export function randomSource(seed?: number): Random {
     return pool[i++] / 4294967296;
   };
 }
-
-export function sampleIndices(
-  indices: number[],
-  count: number,
-  random: Random,
-) {
-  for (let i = 0; i < count; i++) {
-    const j = i + Math.floor(random() * (indices.length - i));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  return indices.slice(0, count);
-}

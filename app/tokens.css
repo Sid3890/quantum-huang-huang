@@ -24,7 +24,9 @@
   --size-label: 12px;
   --size-body: 14px;
   --size-section: 16px;
-  --size-title: 20px;
+  --size-caption: 20px;
+  --size-title: 28px;
+  --size-readout: 40px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -32,7 +34,9 @@
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-  --radius: 2px;
+  --radius: 8px;
   --ease: 150ms ease-out;
 }

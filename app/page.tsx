@@ -1,10 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSim } from "@/state/playback";
-import { Controls } from "@/components/Controls";
 import { Channel } from "@/components/Channel";
-import { Stats, Analytics } from "@/components/Analytics";
-import { Comparison, Outcome } from "@/components/Comparison";
+import { Photons } from "@/components/Photons";
+import { Readout } from "@/components/Readout";
 import { Lab } from "@/components/Lab";
 import { Learn } from "@/components/Learn";
 
@@ -33,11 +32,32 @@ const words = [
 export default function Page() {
   const [lab, setLab] = useState(false),
     [learn, setLearn] = useState(false);
-  const status = useSim((s) => s.status),
-    revision = useSim((s) => s.revision);
   const pause = () => {
-    if (status === "Running") useSim.getState().toggle();
+    if (useSim.getState().status === "running") useSim.getState().toggle();
   };
+  useEffect(() => {
+    if (lab || learn) return;
+    const press = (e: KeyboardEvent) => {
+      const busy =
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        document.querySelector("dialog[open]") ||
+        (e.target as HTMLElement).closest?.(
+          "button, input, select, summary, a, [tabindex]",
+        );
+      if (busy) return;
+      const { toggle, step, reset } = useSim.getState();
+      const action = { " ": toggle, ArrowRight: step, r: reset, R: reset }[
+        e.key
+      ];
+      if (!action) return;
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [lab, learn]);
   return (
     <>
       <header>
@@ -61,12 +81,20 @@ export default function Page() {
             >
               Experiments
             </button>
+            <button
+              onClick={() => {
+                pause();
+                setLearn(true);
+              }}
+            >
+              How it works
+            </button>
           </nav>
         </div>
       </header>
-      <main className="wrap">
+      <main>
         <div hidden={lab}>
-          <div className="title">
+          <div className="wrap title">
             <div>
               <h1>Can Alice and Bob tell if someone is listening?</h1>
               <p>
@@ -75,58 +103,31 @@ export default function Page() {
                 find.
               </p>
             </div>
-            <div className="actions">
-              <button
-                className="primary"
-                disabled={status === "Preparing"}
-                onClick={() => void useSim.getState().start(1, true)}
-              >
-                Watch the demo
-              </button>
-              <button
-                className="secondary"
-                onClick={() => {
-                  pause();
-                  setLearn(true);
-                }}
-              >
-                How it works
-              </button>
-            </div>
           </div>
-          <div className="layout">
-            <Channel />
-            <Controls />
+          <Channel />
+          <div className="wrap">
+            <Readout />
+            <Photons />
+            <details className="more">
+              <summary>
+                What do these words mean?<span>Five short definitions</span>
+              </summary>
+              <dl className="words">
+                {words.map(([term, meaning]) => (
+                  <div key={term} className="contents">
+                    <dt>{term}</dt>
+                    <dd>{meaning}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+            <p className="keys">
+              Keyboard: <kbd>Space</kbd> play or pause, <kbd>→</kbd> send one,{" "}
+              <kbd>R</kbd> reset
+            </p>
           </div>
-          <Outcome key={"out" + revision} />
-          <Stats />
-          <details className="more">
-            <summary>
-              What do these words mean?<span>Five short definitions</span>
-            </summary>
-            <dl className="words">
-              {words.map(([term, meaning]) => (
-                <div key={term} className="contents">
-                  <dt>{term}</dt>
-                  <dd>{meaning}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-          <details className="more">
-            <summary>
-              See every photon<span>What each person sent and saw</span>
-            </summary>
-            <Comparison key={revision} />
-          </details>
-          <details className="more">
-            <summary>
-              See the charts<span>Error rate and key length</span>
-            </summary>
-            {!lab && <Analytics />}
-          </details>
         </div>
-        <div hidden={!lab}>
+        <div className="wrap" hidden={!lab}>
           <Lab active={lab} />
         </div>
       </main>

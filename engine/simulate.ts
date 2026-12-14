@@ -8,7 +8,7 @@ import {
   type State,
   type Bit,
 } from "./quantum";
-import { randomSource, sampleIndices } from "./random";
+import { randomSource } from "./random";
 import { qber, expected, wilson } from "./statistics";
 
 export interface Settings {
@@ -19,19 +19,23 @@ export interface Settings {
   sample: number;
   threshold: number;
   seed?: number;
+  /** Eve switched on or off from this photon (0-based) onward. */
+  changes?: { at: number; eve: boolean }[];
 }
 export const defaults: Settings = {
-  count: 16,
+  count: 100,
   eve: true,
   interception: 100,
   noise: 0,
-  sample: 25,
+  sample: 50,
   threshold: 11,
 };
 export interface Totals {
   matches: number;
   errors: number;
   intercepted: number;
+  compared: number;
+  sampleErrors: number;
 }
 export interface Photon extends Totals {
   id: number;
@@ -55,6 +59,7 @@ export function decision(
 }
 export function simulate(settings: Settings) {
   const { count, eve, interception, noise, sample, threshold, seed } = settings;
+  const changes = settings.changes ?? [];
   if (
     !Number.isInteger(count) ||
     count < 1 ||
@@ -66,20 +71,34 @@ export function simulate(settings: Settings) {
   )
     throw new RangeError("Invalid simulation settings");
   const rng = randomSource(seed);
-  const p = eve ? interception / 100 : 0,
-    n = noise / 100;
-  const photons: Photon[] = [],
-    sifted: number[] = [];
-  let errors = 0,
-    intercepted = 0;
+  // The public sample has its own stream, so it can be chosen photon by photon
+  // and a later Eve change leaves every earlier photon as it was.
+  const pick = randomSource(
+    seed === undefined ? undefined : (seed ^ 0x9e3779b9) >>> 0,
+  );
+  const n = noise / 100;
+  const photons: Photon[] = [];
+  let listening = eve,
+    exposed = 0,
+    matches = 0,
+    errors = 0,
+    intercepted = 0,
+    compared = 0,
+    sampleErrors = 0;
   for (let i = 0; i < count; i++) {
+    for (const change of changes) if (change.at === i) listening = change.eve;
+    if (listening) exposed++;
+    const p = listening ? interception / 100 : 0;
     const alice = prepare(randomBit(rng), randomBasis(rng));
     const resent = intercept(alice, p, rng);
     const bob = measure(resent ?? alice, randomBasis(rng), rng);
     const readout = applyNoise(bob.bit, n, rng);
     const match = alice.basis === bob.basis;
     const error = match && alice.bit !== readout;
-    if (match) sifted.push(i);
+    const sampled = match && pick() < sample / 100;
+    if (match) matches++;
+    if (sampled) compared++;
+    if (sampled && error) sampleErrors++;
     if (error) errors++;
     if (resent) intercepted++;
     photons.push({
@@ -90,24 +109,20 @@ export function simulate(settings: Settings) {
       readout,
       match,
       error,
-      sampled: false,
-      matches: sifted.length,
+      sampled,
+      matches,
       errors,
       intercepted,
+      compared,
+      sampleErrors,
     });
   }
-  const matches = sifted.length;
-  const compared = Math.ceil((matches * sample) / 100);
-  let sampleErrors = 0;
-  for (const i of sampleIndices(sifted, compared, rng)) {
-    photons[i].sampled = true;
-    if (photons[i].error) sampleErrors++;
-  }
+  const average = (interception * exposed) / count;
   const remaining = matches - compared;
   const estimate = qber(sampleErrors, compared);
   const summary = {
     count,
-    interception: eve ? interception : 0,
+    interception: average,
     noise,
     intercepted,
     matches,
@@ -117,7 +132,7 @@ export function simulate(settings: Settings) {
     remaining,
     estimate,
     actual: qber(errors, matches),
-    expected: expected(p, n),
+    expected: expected(average / 100, n),
     interval: wilson(errors, matches),
     decision: decision(estimate, remaining, threshold),
   };

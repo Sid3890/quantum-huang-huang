@@ -3,8 +3,6 @@ import { randomSource } from "../engine/random";
 import { prepare, measure, probability } from "../engine/quantum";
 import { defaults, simulate, keys, decision } from "../engine/simulate";
 import { expected, qber, wilson } from "../engine/statistics";
-import { access } from "../engine/visibility";
-import { useSim, demoSteps } from "../state/playback";
 
 it("maps four states and collapses to a repeatable measurement", () => {
   const rng = randomSource(123);
@@ -48,7 +46,7 @@ describe("sifting, independent flips and intercept-resend", () => {
     expect(s.expected).toBeCloseTo(target);
     expect(Math.abs(s.actual! - target)).toBeLessThan(0.8);
     if (!p && !n) expect(s.errors).toBe(0);
-    expect(s.compared).toBe(Math.ceil(s.matches / 4));
+    expect(Math.abs(s.compared / s.matches - 0.5)).toBeLessThan(0.02);
     expect(s.remaining + s.compared).toBe(s.matches);
     const kept = run.photons.filter((r) => r.match && !r.sampled);
     expect(keys(run)).toEqual({
@@ -73,38 +71,26 @@ it("handles tiny keys, empty samples and threshold boundaries", () => {
   ).toBeNull();
   for (let seed = 0; seed < 16; seed++) {
     const { summary } = simulate({ ...defaults, seed, count: 1 });
-    expect(summary.remaining).toBe(0);
+    expect(summary.remaining + summary.compared).toBeLessThanOrEqual(1);
     expect(summary.decision).not.toBe("Candidate key");
   }
 });
-it("limits participant visibility before and after disclosure", () => {
-  const run = simulate({ ...defaults, seed: 12, count: 128 });
-  const hidden = run.photons.find((r) => r.match && !r.sampled)!;
-  const shared = run.photons.find((r) => r.sampled)!;
-  expect(access(hidden, "Bob", 4, 128).aliceBasis).toBe(false);
-  expect(access(hidden, "Alice", 7, 128).bobBit).toBe(false);
-  expect(access(hidden, "Eve", 7, 128).aliceBit).toBe(false);
-  expect(access(shared, "Bob", 6, 128).aliceBit).toBe(true);
-  expect(access(hidden, "Observer", 4, 0).eve).toBe(false);
+it("gives the same run for the same seed and Eve changes", () => {
+  const settings = { ...defaults, seed: 3, changes: [{ at: 40, eve: false }] };
+  const run = simulate(settings);
+  expect(run).toEqual(simulate(settings));
+  expect(run.summary.intercepted).toBe(40);
+  expect(run.summary.interception).toBe(40);
+  expect(run.photons.slice(0, 40)).toEqual(
+    simulate({ ...defaults, seed: 3 }).photons.slice(0, 40),
+  );
 });
-it("pauses, resumes, seeks, replays the same event history and resets", () => {
-  const run = simulate({ ...defaults, seed: 3 });
-  expect(run).toEqual(simulate({ ...defaults, seed: 3 }));
-  useSim.setState({ run, status: "Running", stage: 4 });
-  const { tick, toggle, jump, replay, reset } = useSim.getState();
-  tick(1550);
-  toggle();
-  tick(1600);
-  expect(useSim.getState().sent).toBe(1);
-  toggle();
-  tick(1600);
-  expect(useSim.getState().sent).toBe(2);
-  jump(6);
-  jump(2);
-  replay();
-  expect(useSim.getState().run).toBe(run);
-  expect(useSim.getState().stage).toBe(1);
-  reset();
-  expect(useSim.getState().run).toBeNull();
-  expect(demoSteps.reduce((t, v) => t + v[2], 0)).toBeGreaterThan(60000);
+it("matches the required ranges at 10,000 photons", () => {
+  const clean = simulate({ ...defaults, count: 10000, eve: false, seed: 1 });
+  const spied = simulate({ ...defaults, count: 10000, seed: 1 });
+  expect(clean.summary.actual).toBe(0);
+  expect(clean.summary.estimate).toBe(0);
+  expect(spied.summary.actual).toBeGreaterThan(23);
+  expect(spied.summary.actual).toBeLessThan(27);
+  expect(Math.abs(spied.summary.matches - 5000)).toBeLessThan(200);
 });
