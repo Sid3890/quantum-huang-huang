@@ -1,0 +1,38 @@
+/* The only place raw color, font, and spacing values live. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0c0e;
+  --panel: #111316;
+  --panel-raised: #16191d;
+  --hairline: #262a30;
+  --hairline-hi: #3a404a;
+  --text: #e7e4dd;
+  --text-muted: #8a8f98;
+  --text-faint: #5c626c;
+  /* Eve, errors and abort only. */
+  --signal: #e8572a;
+  --bob: #7c8a9a;
+  --ok: #e7e4dd;
+
+  --font-sans:
+    var(--font-source-sans), "Source Sans 3", "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono:
+    var(--font-plex-mono), "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --size-label: 12px;
+  --size-body: 14px;
+  --size-section: 16px;
+  --size-title: 20px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius: 2px;
+  --ease: 150ms ease-out;
+}

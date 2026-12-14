@@ -60,7 +60,7 @@ const caption = () => document.querySelector(".caption")?.textContent;
 
 it("lets the user inspect the first step without starting playback", async () => {
   render(<Page />);
-  await click(field("Random bits"));
+  await click(field("Pick bits"));
   expect(screen.queryByText("Resume")).toBeTruthy();
   expect(document.querySelectorAll(".cells b")).toHaveLength(16);
   await click(field("Next step"));
@@ -73,7 +73,7 @@ it("lets the user inspect the first step without starting playback", async () =>
 
 it("shows the first photon on entry, then stops at Eve, resends and pauses", async () => {
   render(<Page />);
-  await click(field("Transmission"));
+  await click(field("Send"));
   expect(flight()?.style.left).toBe("14%");
   await press("Resume");
   tick(600);
@@ -117,16 +117,16 @@ it("runs every scene, shows both channels and restores the original controls", a
   render(<Page />);
   change("Number of photons", "32");
   change("Animation speed", "2×");
-  await press("Run Live Demo");
+  await press("Watch the demo");
   for (const [index, [, stage, time]] of demoSteps.entries()) {
-    expect(caption()).toContain("Live demo · " + (index + 1) + "/14");
+    expect(caption()).toContain("Demo " + (index + 1) + "/14");
     expect(!!document.querySelector(".participant.Eve")).toBe(index >= 8);
     expect(!!document.querySelector(".communicating")).toBe(
       stage === 5 || stage === 6,
     );
-    if (index === 6) expect(caption()).toContain("Sifted QBER 0.00%");
+    if (index === 6) expect(caption()).toContain("Across all kept bits: 0.00%");
     if (index === 13) {
-      expect(caption()).toContain("Exchange aborted");
+      expect(caption()).toContain("Someone may be listening");
       expect(useSim.getState().sent).toBe(10000);
     }
     boundary += time;
@@ -155,13 +155,13 @@ it("preserves a paused run when switching views and tabs", async () => {
   render(<Page />);
   await click(field("Eve mode"));
   expect(document.querySelector(".participant.Eve")).toBeNull();
-  await press("Start simulation");
+  await press("Send photons");
   tick(400);
-  await press("Experiment Lab");
+  await press("Experiments");
   tick(5000);
   await press("Simulator");
   expect(screen.getByText("Resume")).toBeTruthy();
-  change("Perspective", "Bob’s View");
+  act(() => useSim.setState({ view: "Bob" }));
   expect(document.querySelector(".cells")).toBeNull();
   await press("Return to observer controls");
   expect(document.querySelector(".cells")).toBeTruthy();
@@ -175,17 +175,17 @@ it("can inspect the last page and open a photon during a fast run", async () => 
   change("Number of photons", "Custom");
   change("Custom photon count", "75");
   await press("Advanced settings");
-  change("Public sample", "50");
+  change("Kept bits used for the check", "50");
   await click(field("Educational seed"));
   await press("Done");
   await click(field("Fast simulation"));
-  await press("Start simulation");
+  await press("Send photons");
   tick(850);
   expect(screen.queryByText("Complete")).toBeTruthy();
   expect(useSim.getState().run?.summary.count).toBe(75);
   await click(field("Next page"));
   await click(field("Next page"));
-  await click(field("Inspect photon 75 Photon index"));
+  await click(field("Inspect photon 75 Photon"));
   expect(document.querySelector("dialog[open]")?.textContent).toContain(
     "Photon #75",
   );
@@ -195,7 +195,7 @@ it("can inspect the last page and open a photon during a fast run", async () => 
 
 it("checks a playground prediction and resets it after a basis change", async () => {
   render(<Page />);
-  await press("Learn BB84");
+  await press("How it works");
   await press("Playground");
   await press("Off");
   const buttons = screen.getAllByText("0", { selector: "dialog button" });
@@ -214,7 +214,7 @@ it("checks a playground prediction and resets it after a basis change", async ()
 
 it("compares lab results, repeats and clears them", async () => {
   render(<Page />);
-  await press("Experiment Lab");
+  await press("Experiments");
   await press("Run experiment");
   expect(document.querySelector(".results tbody")?.textContent).toContain(
     "Candidate key",

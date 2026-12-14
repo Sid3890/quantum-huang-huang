@@ -1,62 +1,40 @@
 "use client";
 import { useState } from "react";
-import {
-  FlaskConical,
-  BookOpen,
-  Play,
-  RotateCcw,
-  Eye,
-  AudioWaveform,
-} from "lucide-react";
-import { useSim, type View } from "@/state/playback";
+import { useSim } from "@/state/playback";
 import { Controls } from "@/components/Controls";
 import { Channel } from "@/components/Channel";
-import { Select } from "@/components/common";
 import { Stats, Analytics } from "@/components/Analytics";
 import { Comparison, Outcome } from "@/components/Comparison";
 import { Lab } from "@/components/Lab";
 import { Learn } from "@/components/Learn";
 
-function Logo() {
-  return (
-    <div className="brand">
-      <svg
-        width="39"
-        height="39"
-        viewBox="0 0 42 42"
-        fill="none"
-        aria-hidden="true"
-      >
-        <g stroke="currentColor" strokeWidth="2.5">
-          <ellipse
-            cx="21"
-            cy="21"
-            rx="9"
-            ry="20"
-            transform="rotate(45 21 21)"
-          />
-          <ellipse
-            cx="21"
-            cy="21"
-            rx="9"
-            ry="20"
-            transform="rotate(-45 21 21)"
-          />
-        </g>
-        <circle cx="21" cy="21" r="3.4" fill="currentColor" />
-      </svg>
-      Qubit<span>BB84 Protocol</span>
-    </div>
-  );
-}
+const words = [
+  [
+    "Photon",
+    "A single particle of light. Each one carries one bit, a 0 or a 1.",
+  ],
+  [
+    "Filter (basis)",
+    "The way a photon is prepared or measured: upright (+) or diagonal (×). The wrong filter gives a random answer.",
+  ],
+  [
+    "Keeping matches (sifting)",
+    "Alice and Bob compare filters, not bits. They keep only the photons where both used the same one.",
+  ],
+  [
+    "Error rate (QBER)",
+    "How often Alice and Bob disagree on photons they kept. Full spying pushes it to about 25%.",
+  ],
+  [
+    "BB84",
+    "The name of this method. Charles Bennett and Gilles Brassard published it in 1984.",
+  ],
+];
 export default function Page() {
   const [lab, setLab] = useState(false),
     [learn, setLearn] = useState(false);
   const status = useSim((s) => s.status),
-    view = useSim((s) => s.view),
-    revision = useSim((s) => s.revision),
-    seed = useSim((s) => s.settings.seed),
-    demo = useSim((s) => !!s.demo);
+    revision = useSim((s) => s.revision);
   const pause = () => {
     if (status === "Running") useSim.getState().toggle();
   };
@@ -64,13 +42,14 @@ export default function Page() {
     <>
       <header>
         <div className="wrap">
-          <Logo />
+          <div className="brand">
+            Qubit<span>Quantum cryptography, step by step</span>
+          </div>
           <nav>
             <button
               className={!lab ? "chosen" : ""}
               onClick={() => setLab(false)}
             >
-              <AudioWaveform size={18} />
               Simulator
             </button>
             <button
@@ -80,67 +59,38 @@ export default function Page() {
                 setLab(true);
               }}
             >
-              <FlaskConical size={17} />
-              Experiment Lab
+              Experiments
             </button>
           </nav>
-          <div className="actions">
-            <button
-              className="learn"
-              onClick={() => {
-                pause();
-                setLearn(true);
-              }}
-            >
-              <BookOpen size={17} />
-              Learn BB84
-            </button>
-            <button
-              className="demo"
-              disabled={status === "Preparing"}
-              onClick={() => {
-                setLab(false);
-                void useSim.getState().start(1, true);
-              }}
-            >
-              <Play size={14} fill="currentColor" />
-              Run Live Demo
-            </button>
-          </div>
         </div>
       </header>
       <main className="wrap">
         <div hidden={lab}>
           <div className="title">
-            <div className="flex items-center gap-4 flex-wrap">
-              <h1>Quantum Key Distribution</h1>
-              <span className={"status " + status}>
-                <i />
-                {status}
-              </span>
-              {view === "Observer" && seed !== undefined && (
-                <small className="gold">Educational seed {seed}</small>
-              )}
+            <div>
+              <h1>Can Alice and Bob tell if someone is listening?</h1>
+              <p>
+                Alice sends Bob a secret key, one particle of light at a time.
+                Spying on the light changes it, and that leaves errors they can
+                find.
+              </p>
             </div>
-            <div className="flex gap-2 items-center">
-              <Select
-                icon={<Eye size={17} />}
-                label="Perspective"
-                value={view + (view === "Observer" ? " View" : "’s View")}
-                options={[
-                  "Observer View",
-                  "Alice’s View",
-                  "Bob’s View",
-                  "Eve’s View",
-                ]}
-                onChange={(v) =>
-                  useSim.setState({ view: v.split(/[’ ]/)[0] as View })
-                }
-                disabled={demo}
-              />
-              <button className="secondary" onClick={useSim.getState().reset}>
-                <RotateCcw size={15} />
-                {demo ? "Exit demo" : "Reset"}
+            <div className="actions">
+              <button
+                className="primary"
+                disabled={status === "Preparing"}
+                onClick={() => void useSim.getState().start(1, true)}
+              >
+                Watch the demo
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  pause();
+                  setLearn(true);
+                }}
+              >
+                How it works
               </button>
             </div>
           </div>
@@ -150,8 +100,31 @@ export default function Page() {
           </div>
           <Outcome key={"out" + revision} />
           <Stats />
-          <Comparison key={revision} />
-          {!lab && <Analytics />}
+          <details className="more">
+            <summary>
+              What do these words mean?<span>Five short definitions</span>
+            </summary>
+            <dl className="words">
+              {words.map(([term, meaning]) => (
+                <div key={term} className="contents">
+                  <dt>{term}</dt>
+                  <dd>{meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          <details className="more">
+            <summary>
+              See every photon<span>What each person sent and saw</span>
+            </summary>
+            <Comparison key={revision} />
+          </details>
+          <details className="more">
+            <summary>
+              See the charts<span>Error rate and key length</span>
+            </summary>
+            {!lab && <Analytics />}
+          </details>
         </div>
         <div hidden={!lab}>
           <Lab active={lab} />

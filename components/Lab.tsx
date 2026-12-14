@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, FlaskConical, Play, RefreshCw } from "lucide-react";
+import { Download, Play } from "lucide-react";
 import { experiments } from "@/engine/experiments";
 import { compute } from "@/state/compute";
 import { download, type Result } from "@/state/export";
@@ -34,8 +34,10 @@ export function Lab({ active }: { active: boolean }) {
   return (
     <>
       <div className="title">
-        <h1>Experiment Lab</h1>
-        <span className="muted">Web Worker · Independent trials</span>
+        <div>
+          <h1>Experiments</h1>
+          <p>Run thousands of photons at once and compare the results.</p>
+        </div>
       </div>
       <div className="experiments">
         {experiments.map((e, i) => (
@@ -46,7 +48,7 @@ export function Lab({ active }: { active: boolean }) {
             disabled={busy}
             onClick={() => select(i)}
           >
-            <span className="mono teal">
+            <span className="mono muted">
               0{i + 1} /{" "}
               {e.configs.length === 1
                 ? "10,000 photons"
@@ -59,11 +61,7 @@ export function Lab({ active }: { active: boolean }) {
       </div>
       <div className="title">
         <button className="primary" onClick={execute} disabled={busy}>
-          {busy ? (
-            <RefreshCw size={16} className="animate-spin" />
-          ) : (
-            <Play size={16} />
-          )}{" "}
+          <Play size={16} />
           {busy
             ? "Computing…"
             : results[0]?.experiment === experiment.name
@@ -96,13 +94,10 @@ export function Lab({ active }: { active: boolean }) {
           </div>
         )}
       </div>
-      {error && <p role="alert">The worker failed. Retry this experiment.</p>}
+      {error && <p role="alert">Something went wrong. Run it again.</p>}
       <section className="panel">
         <div className="heading">
-          <h2>
-            <FlaskConical />
-            Trial comparison
-          </h2>
+          <h2>Results</h2>
         </div>
         {results.length ? (
           <>
@@ -137,14 +132,14 @@ export function Lab({ active }: { active: boolean }) {
                       <td>{r.interception}%</td>
                       <td>{r.noise}%</td>
                       <td>{fmt(r.matches)}</td>
-                      <td className="purple">{pct(r.expected)}</td>
-                      <td className="teal">{pct(r.actual)}</td>
+                      <td className="muted">{pct(r.expected)}</td>
+                      <td>{pct(r.actual)}</td>
                       <td>{r.interval?.map(pct).join(" – ") ?? "—"}</td>
                       <td>{pct(r.estimate)}</td>
                       <td>{fmt(r.remaining)}</td>
                       <td
                         className={
-                          r.decision === "Exchange aborted" ? "red" : ""
+                          r.decision === "Exchange aborted" ? "signal" : ""
                         }
                       >
                         {r.decision}

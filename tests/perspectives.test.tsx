@@ -41,8 +41,8 @@ it("restricts output keys and experiment settings to the selected perspective", 
   expect(bob).toContain(pair.bob);
   expect(bob).not.toContain(pair.alice);
   for (const markup of [alice, bob, eve]) {
-    expect(markup).not.toContain("Actual sifted QBER");
-    expect(markup).not.toContain("Interception probability");
+    expect(markup).not.toContain("Across all kept bits");
+    expect(markup).not.toContain("Photons Eve intercepts");
   }
   expect(eve).not.toContain(pair.alice);
   expect(eve).not.toContain(pair.bob);
@@ -56,5 +56,5 @@ it("hides unrevealed polarizations and limits rendered photon count", () => {
   expect(table).toContain("Inspect photon 32 ");
   expect(table).not.toContain("Inspect photon 33 ");
   expect(table).not.toContain(pair.alice);
-  expect(table).not.toContain("Sample QBER =");
+  expect(table).not.toContain("Alice and Bob compared");
 });

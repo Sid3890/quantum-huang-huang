@@ -1,192 +1,31 @@
-﻿import { memo, useEffect, useState, useRef } from "react";
-import { Euler, Vector3 } from "three";
-import {
-  Activity,
-  LockKeyhole,
-  Maximize2,
-  Minimize2,
-  UserRound,
-  VenetianMask,
-  Check,
-  Radio,
-} from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Maximize2, Minimize2, Check, Radio } from "lucide-react";
 import { motion } from "framer-motion";
 import { duration, stages, demoSteps, useSim } from "@/state/playback";
-import { Wheel, fmt } from "./common";
+import { Wheel, fmt, pct, verdict } from "./common";
 import { Transport } from "./Controls";
-import { randomSource } from "@/engine/random";
 
-const rng = randomSource(104);
-const dust = Array.from({ length: 190 }, () => [
-  rng() * 1000,
-  rng() * 330,
-  rng() * 1.1 + 0.2,
-  0.12 + rng() * 0.6,
-]);
-function ring(y: number, angle: number, tilt: number) {
-  const r = Math.sqrt(1 - y * y);
-  const rotation = new Euler(tilt, angle, -0.38);
-  return Array.from({ length: 81 }, (_, i) => {
-    const a = (Math.PI * i) / 40;
-    const v = new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyEuler(
-      rotation,
-    );
-    return (
-      (i ? "L" : "M") +
-      (90 + v.x * 58).toFixed(2) +
-      " " +
-      (90 + v.y * 58).toFixed(2)
-    );
-  }).join("");
-}
-const mesh = Array.from({ length: 17 }, (_, i) => [
-  ring((i - 8) / 9, 0, 0.32),
-  ring(0, i * 0.185, 1.57),
-]).flat();
-const Orb = memo(function Orb({
-  name,
-  role,
-  color,
-}: {
-  name: string;
-  role: string;
-  color: string;
-}) {
-  const Icon = name === "Eve" ? VenetianMask : UserRound;
+function Station({ name, role }: { name: string; role: string }) {
   return (
-    <div className={"participant " + name} style={{ color }}>
-      <div className="orb">
-        <svg viewBox="0 0 180 180" aria-hidden="true">
-          <defs>
-            <radialGradient id={name}>
-              <stop stopColor="#10121e" />
-              <stop offset=".52" stopColor="currentColor" stopOpacity=".11" />
-              <stop offset=".8" stopColor="currentColor" stopOpacity=".23" />
-              <stop offset=".98" stopColor="currentColor" stopOpacity=".52" />
-              <stop offset="1" stopColor="currentColor" stopOpacity=".85" />
-            </radialGradient>
-            <linearGradient id={name + "orbit"} x2="1" y2=".6">
-              <stop stopColor="currentColor" />
-              <stop offset=".55" stopColor="currentColor" stopOpacity=".08" />
-              <stop offset="1" stopColor="currentColor" />
-            </linearGradient>
-          </defs>
-          <circle
-            cx="90"
-            cy="90"
-            r="69"
-            fill="none"
-            stroke="currentColor"
-            opacity=".38"
-            strokeDasharray="1 5"
-          />
-          <circle cx="90" cy="90" r="58" stroke="currentColor" fill="#0b0d1a" />
-          <circle cx="90" cy="90" r="58" fill={"url(#" + name + ")"} />
-          <g fill="none" stroke="currentColor" strokeWidth=".52" opacity=".34">
-            {mesh.map((d, i) => (
-              <path key={i} d={d} />
-            ))}
-          </g>
-          <g className="orbits">
-            <ellipse
-              cx="90"
-              cy="90"
-              rx="84"
-              ry="34"
-              transform="rotate(-34 90 90)"
-              fill="none"
-              stroke={"url(#" + name + "orbit)"}
-            />
-            <ellipse
-              cx="90"
-              cy="90"
-              rx="79"
-              ry="42"
-              transform="rotate(42 90 90)"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth=".75"
-              opacity=".6"
-            />
-            {[
-              [20, 137],
-              [160, 43],
-              [149, 143],
-              [31, 37],
-            ].map(([x, y], i) => (
-              <circle
-                key={i}
-                cx={x}
-                cy={y}
-                r={i === 0 || i === 3 ? 2 : 3.1}
-                fill="white"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="spark"
-              />
-            ))}
-          </g>
-        </svg>
-        <Icon size={42} strokeWidth={1.8} />
-      </div>
+    <div className={"participant " + name}>
       <h3>{name}</h3>
       <span>{role}</span>
     </div>
   );
-});
-const Waves = memo(function Waves({ eve }: { eve: boolean }) {
+}
+const ticks = Array.from({ length: 41 }, (_, i) => `M${i * 25} 5v6`).join("");
+function ChannelLine() {
   return (
     <svg
-      className="waves"
-      viewBox="0 0 1000 160"
+      className="line"
+      viewBox="0 0 1000 16"
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id="wave">
-          <stop stopColor="#ae8aff" />
-          <stop offset=".28" stopColor="#9d74ff" />
-          <stop offset=".5" stopColor={eve ? "#fb4167" : "#45dfd1"} />
-          <stop offset=".72" stopColor="#31e7ce" />
-          <stop offset="1" stopColor="#34d399" />
-        </linearGradient>
-      </defs>
-      <path d="M0 80H1000" stroke="url(#wave)" opacity=".9" className="beam" />
-      {Array.from({ length: 23 }, (_, i) => {
-        const d = Array.from({ length: 201 }, (_, k) => {
-          const x = k / 200,
-            y =
-              Math.sin(x * Math.PI * 8 + i * 0.16) *
-              Math.sin(Math.PI * x * 2) *
-              Math.sin(Math.PI * (x * 4 + 0.25) + i * 0.08);
-          return (
-            (k ? "L" : "M") +
-            5 * k +
-            " " +
-            (80 + y * (20 + i * 1.42)).toFixed(2)
-          );
-        }).join("");
-        return (
-          <path
-            key={i}
-            d={d}
-            fill="none"
-            stroke="url(#wave)"
-            strokeWidth={i % 6 === 0 ? 1.55 : 0.7}
-            opacity={i % 6 === 0 ? 0.78 : 0.34}
-          />
-        );
-      })}
-      <path
-        d="M0 80H1000"
-        stroke="white"
-        opacity=".7"
-        strokeDasharray="3 46"
-        className="stream"
-      />
+      <path d={"M0 8h1000" + ticks} vectorEffect="non-scaling-stroke" />
     </svg>
   );
-});
+}
 function Flight() {
   const t = useSim((s) =>
     s.stage === 4 && !s.fast ? (s.elapsed * s.settings.count) / duration(s) : 0,
@@ -206,7 +45,6 @@ function Flight() {
         : 0.5 + (u - 0.64) / 0.72
     : u;
   const measuring = intercept && x === 0.5;
-  const scale = measuring ? 0.35 + (0.65 * Math.abs(u - 0.5)) / 0.14 : 1;
   const state =
     view === "Observer" ||
     (view === "Alice" && u < 0.35) ||
@@ -221,11 +59,11 @@ function Flight() {
         className={"flight " + (measuring ? "measuring" : "")}
         style={{
           left: 14 + 72 * x + "%",
-          color: intercept && u >= 0.5 ? "#ff6984" : "#aefdfa",
-          transform: "translate(-50%, -50%) scale(" + scale + ")",
+          color: intercept && u >= 0.5 ? "var(--signal)" : "var(--text)",
+          transform: "translate(-50%, -50%)",
         }}
       >
-        {state ? <Wheel state={state} size={34} /> : <Radio />}
+        {state ? <Wheel state={state} size={32} /> : <Radio size={16} />}
       </div>
       {(view === "Bob" || view === "Observer") && (
         <div
@@ -233,7 +71,18 @@ function Flight() {
           style={{
             transform: "rotate(" + (r.bob.basis === "X" ? -45 : 0) + "deg)",
           }}
-        />
+        >
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M3 16h26M16 3v26" />
+          </svg>
+        </div>
       )}
     </>
   );
@@ -254,15 +103,17 @@ function Clock() {
   }, [running]);
   return null;
 }
+const fade = { duration: 0.15, ease: "easeOut" } as const;
+const symbol = { Z: "+", X: "×" };
 const descriptions = [
-  "",
-  "Alice generates a random bit for each photon.",
-  "Alice chooses a random Z (+) or X (×) basis for every bit.",
-  "Each bit and basis maps to one of four polarizations.",
-  "Bob independently chooses a measurement basis for each photon.",
-  "Only bases are shared. Independent choices match about half the time.",
-  "A random sample is revealed and removed to estimate QBER.",
-  "Compare the sample error rate with the configured threshold.",
+  "Press Send photons to start. Try it with Eve on, then with Eve off.",
+  "Alice picks a random 0 or 1 for each photon.",
+  "For each photon she picks a random filter: upright (+) or diagonal (×).",
+  "The bit and the filter set the angle of each photon.",
+  "Bob guesses a filter for each photon. A wrong guess gives a random answer.",
+  "They compare filters in public and keep only the photons where both match.",
+  "They compare a few kept bits. Errors mean something disturbed the light.",
+  "The compared bits are thrown away. The rest can become the key.",
 ];
 export function Channel() {
   const sent = useSim((s) => s.sent),
@@ -295,25 +146,11 @@ export function Channel() {
     >
       <Clock />
       <div className="scene">
-        <svg
-          className="stars"
-          viewBox="0 0 1000 330"
-          preserveAspectRatio="none"
-        >
-          {dust.map(([cx, cy, r, opacity], i) => (
-            <circle
-              key={i}
-              {...{ cx, cy, r, opacity }}
-              fill={i % 3 ? "#9ad6f4" : "#e5d0ff"}
-            />
-          ))}
-        </svg>
         <div className="sceneHead">
-          <span className="inline-flex gap-2 items-center">
-            <Activity size={17} className="teal" /> Quantum channel
-          </span>
+          <h2>Light channel</h2>
+          <span className="mono muted">{status}</span>
           <span className="mono muted ml-auto">
-            <span className="text-white">{fmt(sent)}</span> /{" "}
+            <span className="text-text">{fmt(sent)}</span> /{" "}
             {fmt(settings.count)} <span className="phLabel">photons</span>
           </span>
           <button
@@ -326,85 +163,67 @@ export function Channel() {
           </button>
         </div>
         <div className="space">
-          <Waves eve={eve} />
-          {stage !== 4 &&
-            [32, 68].map((x) => (
-              <span
-                key={x}
-                className="bead"
-                style={{ left: x + "%", color: x < 50 ? "#aa81ff" : "#42ffda" }}
-              />
-            ))}
-          <Orb color="#b599ff" name="Alice" role="Sender" />
-          {eve && <Orb color="#ff5471" name="Eve" role="Eavesdropper" />}
-          <Orb color="#46e3b4" name="Bob" role="Receiver" />
+          <ChannelLine />
+          <Station name="Alice" role="Sends the light" />
+          {eve && <Station name="Eve" role="Listens in" />}
+          <Station name="Bob" role="Measures the light" />
           <Flight />
         </div>
         <div className={"classical " + (classical ? "communicating" : "")}>
           <span />
-          <div>
-            <LockKeyhole size={13} />
-            Authenticated classical channel
-          </div>
+          <div>Public conversation between Alice and Bob</div>
           <span />
         </div>
       </div>
       <div className="deck">
-        {(demo || stage > 0 || status === "Failed") && (
-          <div className="caption" aria-live="polite">
+        <div className="caption" aria-live="polite">
+          {(demo || stage > 0) && (
             <span>
               {demo
-                ? "Live demo · " + (scene + 1) + "/" + demoSteps.length
-                : stage
-                  ? "Step " + stage
-                  : "Worker error"}
+                ? "Demo " + (scene + 1) + "/" + demoSteps.length
+                : "Step " + stage + " of 7"}
             </span>
-            {status === "Failed"
-              ? "Could not prepare the run. Please retry."
-              : demo
-                ? demoSteps[scene][3]
-                : descriptions[stage]}
-            {stage === 4 && last && view === "Observer" && (
-              <div className="journey">
-                <span>#{sent}</span>Alice <Wheel state={last.alice} />
-                {last.eve && (
-                  <>
-                    → Eve <Wheel state={last.eve} />
-                    {last.eve.basis !== last.alice.basis ? (
-                      <b className="red">Disturbed</b>
-                    ) : (
-                      "Unchanged"
-                    )}
-                  </>
-                )}
-                → Bob {last.readout} ({last.bob.basis})
-                {last.error && (
-                  <b className="red">
-                    Bit error ·{" "}
-                    {last.bob.bit !== last.readout
-                      ? "noise flip"
-                      : "Eve’s wrong basis randomized Bob’s result"}
-                  </b>
-                )}
-              </div>
-            )}
-            {run && stage >= 6 && (
-              <div className="mt-1">
-                {view === "Observer" && (
-                  <>
-                    Sifted QBER {run.summary.actual?.toFixed(2) ?? "—"}
-                    {run.summary.actual !== null ? "%" : ""} ·{" "}
-                  </>
-                )}
-                Sample{" "}
-                {run.summary.estimate === null
-                  ? "unavailable"
-                  : run.summary.estimate.toFixed(2) + "%"}
-                {stage === 7 && " · " + run.summary.decision}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+          {status === "Failed"
+            ? "Something went wrong. Press Retry."
+            : demo
+              ? demoSteps[scene][3]
+              : descriptions[stage]}
+          {stage === 4 && last && view === "Observer" && (
+            <div className="journey">
+              <span>#{sent}</span>Alice <Wheel state={last.alice} />
+              {last.eve && (
+                <>
+                  → Eve <Wheel state={last.eve} />
+                  {last.eve.basis !== last.alice.basis ? (
+                    <b className="signal">Wrong filter, light changed</b>
+                  ) : (
+                    "Right filter, no change"
+                  )}
+                </>
+              )}
+              <span>
+                → Bob read {last.readout} with {symbol[last.bob.basis]}
+              </span>
+              {last.error && (
+                <b className="signal">
+                  Alice sent {last.alice.bit}.{" "}
+                  {last.bob.bit !== last.readout
+                    ? "Noise flipped it."
+                    : "Eve caused this error."}
+                </b>
+              )}
+            </div>
+          )}
+          {run && stage >= 6 && (
+            <div className="mt-1">
+              Errors found in the check: {pct(run.summary.estimate)}
+              {view === "Observer" &&
+                ". Across all kept bits: " + pct(run.summary.actual)}
+              {stage === 7 && ". " + verdict(run.summary)}
+            </div>
+          )}
+        </div>
         <Cells />
         <Reconciliation />
         <div className="steps">
@@ -422,11 +241,8 @@ export function Channel() {
                     : ""
               }
             >
-              <span>{stage > i + 1 ? <Check size={13} /> : i + 1}</span>
-              <span className="longLabel">{label}</span>
-              <span className="shortLabel">
-                {["Bits", "Bases", "Prep", "Send", "Sift", "QBER", "Key"][i]}
-              </span>
+              <span>{stage > i + 1 ? <Check size={12} /> : i + 1}</span>
+              <span>{label}</span>
             </button>
           ))}
         </div>
@@ -441,25 +257,23 @@ function Reconciliation() {
   if (!run || stage < 5 || stage > 6) return null;
   return (
     <div className="reconcile">
-      <span className="mono">{stage === 5 ? "Bases" : "Sample"}</span>
-      {run.photons.slice(0, 16).map((p, i) => (
+      <span className="mono">
+        {stage === 5 ? "Filters (Alice Bob)" : "Compared bits"}
+      </span>
+      {run.photons.slice(0, 16).map((p) => (
         <motion.span
           key={p.id}
-          initial={{ opacity: 0.25, y: -4 }}
-          animate={{
-            opacity: p.match ? 1 : 0.33,
-            y: 0,
-            scale: p.match ? 1 : 0.8,
-          }}
-          transition={{ delay: i * 0.025 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={fade}
           className={
-            !p.match ? "muted" : stage === 6 && p.sampled ? "gold" : "green"
+            !p.match ? "muted" : stage === 6 && p.sampled ? "sampled" : ""
           }
           title={"Photon " + p.id}
         >
           {stage === 6 && p.sampled
             ? p.alice.bit + "/" + p.readout
-            : p.alice.basis + p.bob.basis}
+            : symbol[p.alice.basis] + symbol[p.bob.basis]}
         </motion.span>
       ))}
       {run.photons.length > 16 && <small>First 16</small>}
@@ -474,15 +288,15 @@ export function Cells() {
     return null;
   return (
     <div className="cells">
-      {run.photons.slice(0, 32).map((r, i) => (
+      {run.photons.slice(0, 32).map((r) => (
         <motion.div
           key={r.id}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: i * 0.025 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={fade}
         >
           <b>{r.alice.bit}</b>
-          {stage >= 2 && <span>{r.alice.basis}</span>}
+          {stage >= 2 && <span>{symbol[r.alice.basis]}</span>}
           {stage >= 3 && <Wheel state={r.alice} />}
         </motion.div>
       ))}

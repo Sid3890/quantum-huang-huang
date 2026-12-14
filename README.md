@@ -49,7 +49,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Vitest covers state preparation, measurement, sifting, noise, QBER, sampling, visibility, rendered key disclosure, playback, worker messages and stale responses. Statistical tests use deterministic seeds and tolerances. See [the model and its limitations](MATHEMATICS.md).
+Vitest covers state preparation, measurement, sifting, noise, QBER, sampling, visibility, rendered key disclosure, playback, worker messages and stale responses. Statistical tests use deterministic seeds and tolerances.
 
 Run `npm.cmd test -- --project interaction` to exercise the React controls in jsdom. The tests simulate animation frames through all 14 demo scenes, check interception and pause behavior, inspect a paginated photon, predict a measurement and compare lab runs. They supply deterministic results from the same engine and test the worker separately. Check visual spacing, motion smoothness and native browser dialogs in a browser before presenting.
 
@@ -63,7 +63,7 @@ Run `npm.cmd test -- --project interaction` to exercise the React controls in js
 | `engine/visibility.ts`, `experiments.ts` | Stage disclosure rules and lab presets |
 | `workers/engine.worker.ts` | One full history or a batch of summaries per request |
 | `state/` | Zustand playback, worker adapter and export functions |
-| `components/` | Three.js geometry projected into SVG, Framer Motion, Lucide icons, Recharts, controls, table and lessons |
+| `components/` | SVG polarization drawing, Framer Motion, Lucide icons, Recharts, controls, table and lessons |
 | `tests/` | Protocol, playback, worker and rendering tests |
 
 For a future FastAPI or Qiskit integration, replace the transport in `state/compute.ts`. Keep the two contracts `Settings → Run` and `Settings[] → Summary[]`. All states and histories are serializable. The UI uses cumulative counts from each photon and the stored sampling mask, so a replacement service must return the entire ordered history for animated runs.

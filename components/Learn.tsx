@@ -127,7 +127,7 @@ function Playground() {
             {result?.eve ? (
               <Wheel size={52} state={result.eve} />
             ) : (
-              <span className="red">Eve · {eve}</span>
+              <span className="signal">Eve · {eve}</span>
             )}
             <ArrowRight />
           </>
@@ -196,10 +196,10 @@ export function Learn({ close }: { close: () => void }) {
     ],
     state = states[index];
   return (
-    <Modal title="Learn BB84" close={close} wide>
+    <Modal title="How it works" close={close} wide>
       <div className="stack lesson">
         <div className="choice">
-          <span className="teal mono">LESSON {page + 1} / 8</span>
+          <span className="muted mono">Lesson {page + 1} / 8</span>
           <button onClick={() => go(7)}>
             <Shuffle size={15} />
             Playground
@@ -221,7 +221,7 @@ export function Learn({ close }: { close: () => void }) {
                 </button>
               ))}
             </div>
-            <div className="mono teal text-center">{describeState(state)}</div>
+            <div className="mono text-center">{describeState(state)}</div>
             {page >= 2 && (
               <>
                 <Choice
@@ -231,7 +231,7 @@ export function Learn({ close }: { close: () => void }) {
                   onChange={(v) => setBasis(v as Basis)}
                 />
                 {page === 4 ? (
-                  <h3 className="teal">
+                  <h3>
                     {basis === state.basis
                       ? "Keep · bases match"
                       : "Discard · bases differ"}
@@ -258,10 +258,9 @@ export function Learn({ close }: { close: () => void }) {
               value={attack}
               onChange={setAttack}
               max={100}
+              color="var(--signal)"
             />
-            <h3 className="teal">
-              Expected sifted QBER · {pct(expected(attack / 100, 0))}
-            </h3>
+            <h3>Expected sifted QBER · {pct(expected(attack / 100, 0))}</h3>
           </>
         )}
         {page === 6 && (

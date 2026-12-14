@@ -1,15 +1,5 @@
 import { useMemo } from "react";
 import {
-  Radio,
-  VenetianMask,
-  ListFilter,
-  KeyRound,
-  ChartNoAxesCombined,
-  Activity,
-  TriangleAlert,
-  ArrowDownUp,
-} from "lucide-react";
-import {
   BarChart,
   Bar,
   CartesianGrid,
@@ -38,72 +28,66 @@ export function Stats() {
   const matches = observer || stage >= 5 ? (last?.matches ?? 0) : null;
   const cards = [
     [
-      Radio,
-      "Transmitted",
+      "Photons sent",
       fmt(sent),
-      "var(--teal)",
+      "var(--text)",
       "of " + fmt(settings.count) + " photons",
     ],
     [
-      VenetianMask,
-      "Intercepted",
+      "Intercepted by Eve",
       observer || view === "Eve" ? fmt(last?.intercepted ?? 0) : "—",
-      "var(--rose)",
+      "var(--text)",
       observer || view === "Eve"
         ? sent
           ? pct(((last?.intercepted ?? 0) * 100) / sent) + " of sent"
           : settings.eve
-            ? "Eve enabled"
-            : "Eve disabled"
+            ? "Eve is on"
+            : "Eve is off"
         : "Private",
     ],
     [
-      ListFilter,
-      "Sifted key",
+      "Filters matched",
       matches === null ? "—" : fmt(matches),
-      "var(--purple)",
+      "var(--text)",
       matches === null
         ? "Bases private"
-        : fmt(matches) + " matched · " + fmt(sent - matches) + " discarded",
+        : fmt(matches) + " kept · " + fmt(sent - matches) + " discarded",
     ],
     [
-      Activity,
-      "Est. QBER",
+      "Error rate (QBER)",
       stage >= 6 ? pct(s?.estimate) : "—",
       stage >= 6 && (s?.estimate ?? 0) > settings.threshold
-        ? "var(--rose)"
-        : "var(--gold)",
+        ? "var(--signal)"
+        : "var(--text)",
       observer
-        ? fmt(last?.errors ?? 0) + " sifted errors"
+        ? fmt(last?.errors ?? 0) + " wrong bits among those kept"
         : stage >= 6
           ? s?.sampleErrors + " sample errors"
           : "Sample pending",
     ],
     [
-      KeyRound,
-      "Remaining key",
+      "Key length",
       stage >= 6 && s ? fmt(s.remaining) : "—",
-      "var(--green)",
+      "var(--text)",
       stage >= 6 && s
-        ? pct((s.remaining / s.count) * 100) + " retained"
-        : "Awaiting sample",
+        ? pct((s.remaining / s.count) * 100) + " of photons sent"
+        : "Known after the check",
     ],
   ] as const;
   return (
     <div className="stats">
-      {cards.map(([Icon, label, value, color, note]) => (
+      {cards.map(([label, value, color, note]) => (
         <div className="panel stat" key={label}>
-          <span>
-            <Icon size={17} style={{ color }} />
-            {label}
-          </span>
+          <span>{label}</span>
           <motion.b
             key={value}
             initial={{ opacity: 0.65 }}
             animate={{ opacity: 1 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
+            style={{ color }}
           >
             {value}
-            {["Sifted key", "Remaining key"].includes(label) &&
+            {["Filters matched", "Key length"].includes(label) &&
               value !== "—" && <small> bits</small>}
           </motion.b>
           <small>{note}</small>
@@ -119,16 +103,16 @@ export interface Point {
 }
 const tooltip = {
   contentStyle: {
-    background: "#10131c",
-    border: "1px solid #34394b",
-    borderRadius: "8px",
+    background: "var(--panel-raised)",
+    border: "1px solid var(--hairline-hi)",
+    borderRadius: "var(--radius)",
   },
-  cursor: { fill: "#94a3b811" },
+  cursor: { fill: "var(--panel-raised)", stroke: "var(--hairline-hi)" },
   formatter: (v: unknown) =>
     typeof v === "number" ? +v.toFixed(3) : String(v),
 };
 const axis = {
-  tick: { fill: "#94a3b8", fontSize: 11 },
+  tick: { fill: "var(--text-muted)", fontSize: 12 },
   tickLine: false,
   axisLine: false,
 };
@@ -152,7 +136,7 @@ export function Lines({
             margin={{ top: 10, right: 22, bottom: 0, left: 0 }}
           >
             <CartesianGrid
-              stroke="#252b38"
+              stroke="var(--hairline)"
               strokeDasharray="4 4"
               vertical={false}
             />
@@ -170,23 +154,23 @@ export function Lines({
               <ReferenceLine
                 ifOverflow="extendDomain"
                 y={threshold}
-                stroke="#fbbf24"
+                stroke="var(--signal)"
                 strokeDasharray="3 5"
               />
             )}
             <Line
               dataKey="Expected"
               dot={false}
-              stroke="#a78bfa"
+              stroke="var(--text-muted)"
               strokeDasharray="6 4"
-              strokeWidth={2}
+              strokeWidth={1.5}
               isAnimationActive={false}
             />
             <Line
               dataKey="Observed"
-              stroke="#2dd4bf"
+              stroke="var(--text)"
               dot={interception || data.length < 25}
-              strokeWidth={2}
+              strokeWidth={1.5}
               connectNulls
               isAnimationActive={false}
             />
@@ -194,10 +178,10 @@ export function Lines({
         </ResponsiveContainer>
       </div>
       <div className="legend">
-        <span className="teal">● Observed</span>
-        <span className="purple">━ Expected</span>
+        <span>● Observed</span>
+        <span className="muted">━ Expected</span>
         {threshold !== undefined && (
-          <span className="gold">┄ {threshold}% threshold</span>
+          <span className="signal">┄ {threshold}% threshold</span>
         )}
       </div>
     </>
@@ -208,18 +192,18 @@ function Bars({ data }: { data: { name: string; bits: number }[] }) {
     <div className="chart">
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data}>
-          <CartesianGrid stroke="#252b38" vertical={false} />
+          <CartesianGrid stroke="var(--hairline)" vertical={false} />
           <XAxis dataKey="name" {...axis} />
           <YAxis {...axis} allowDecimals={false} />
           <Tooltip {...tooltip} />
-          <Bar
-            dataKey="bits"
-            radius={[5, 5, 0, 0]}
-            maxBarSize={65}
-            isAnimationActive={false}
-          >
+          <Bar dataKey="bits" maxBarSize={65} isAnimationActive={false}>
             {data.map(({ name }, i) => (
-              <Cell key={name} fill={["#2dd4bf", "#a78bfa", "#fbbf24"][i]} />
+              <Cell
+                key={name}
+                fill={
+                  ["var(--text)", "var(--text-muted)", "var(--hairline-hi)"][i]
+                }
+              />
             ))}
           </Bar>
         </BarChart>
@@ -278,17 +262,14 @@ export function Analytics() {
   return (
     <section className="panel analytics">
       <div className="heading">
-        <h2>
-          <ChartNoAxesCombined />
-          Observer analytics
-        </h2>
-        <span className="mono teal">
-          Sifted QBER {pct(qber(last?.errors ?? 0, m))}
+        <h2>What the run shows</h2>
+        <span className="mono">
+          Error rate {pct(qber(last?.errors ?? 0, m))}
         </span>
       </div>
       <div className="charts">
         <div>
-          <h3>QBER vs. sifted photons</h3>
+          <h3>Error rate as photons are kept</h3>
           {points.length ? (
             <Lines data={points} threshold={run?.settings.threshold} />
           ) : (
@@ -296,7 +277,7 @@ export function Analytics() {
           )}
         </div>
         <div>
-          <h3>Photon distribution</h3>
+          <h3>Where the photons went</h3>
           {sent ? (
             <Bars
               data={[
@@ -310,11 +291,11 @@ export function Analytics() {
           )}
         </div>
         <div>
-          <h3>QBER vs. interception probability</h3>
+          <h3>Error rate by how much Eve listens</h3>
           {sent ? <Lines data={curve} interception /> : <Empty />}
         </div>
         <div>
-          <h3>Key length reduction</h3>
+          <h3>From photons sent to key</h3>
           {sent ? (
             <Bars
               data={[
@@ -329,17 +310,11 @@ export function Analytics() {
         </div>
       </div>
       <p className="legend">
-        <TriangleAlert size={15} />
-        The warning threshold is illustrative. Channel noise also raises QBER.
+        Noise in the channel also raises the error rate, even without Eve.
       </p>
     </section>
   );
 }
 function Empty() {
-  return (
-    <div className="placeholder">
-      <ArrowDownUp size={17} />
-      Waiting for photon data
-    </div>
-  );
+  return <div className="placeholder">Send photons to see this chart</div>;
 }

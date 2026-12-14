@@ -1,10 +1,21 @@
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { State } from "@/engine/quantum";
+import type { Summary } from "@/engine/simulate";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
 export const pct = (n: number | null | undefined) =>
   n == null ? "—" : n.toFixed(2) + "%";
+export function verdict(s: Summary) {
+  if (s.estimate === null)
+    return "Not enough matching photons to check. Send more.";
+  if (s.decision === "Exchange aborted")
+    return "Someone may be listening. Do not use this key.";
+  if (!s.remaining) return "No bits are left for a key. Send more photons.";
+  if (s.compared < 10)
+    return "Few errors found, but this check is too small to be sure.";
+  return "Few errors found. The key looks safe.";
+}
 export const describeState = (s: State) =>
   "Bit " +
   s.bit +
@@ -34,10 +45,9 @@ export function Wheel({ state, size = 24 }: { state: State; size?: number }) {
         style={{ transform: "rotate(-" + state.angle + "deg)" }}
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="1.5"
       >
-        <circle cx="16" cy="16" r="14" opacity=".5" />
-        <path d="M5 16h22m-18-4-4 4 4 4m14-8 4 4-4 4" />
+        <path d="M3 16h26" vectorEffect="non-scaling-stroke" />
       </svg>
     </span>
   );
@@ -73,7 +83,7 @@ export function Modal({
         <div className="heading">
           <h2>{title}</h2>
           <button aria-label="Close" className="icon" onClick={close}>
-            <X />
+            <X size={16} />
           </button>
         </div>
         {children}
@@ -86,19 +96,16 @@ export function Select({
   label,
   options,
   onChange,
-  icon,
   disabled = false,
 }: {
   value: string;
   label: string;
   options: string[];
   onChange: (v: string) => void;
-  icon?: ReactNode;
   disabled?: boolean;
 }) {
   return (
-    <label className={"select " + (icon ? "withIcon" : "")}>
-      {icon}
+    <label className="select">
       <select
         aria-label={label}
         disabled={disabled}
@@ -119,7 +126,7 @@ export function Slider({
   max,
   onChange,
   disabled = false,
-  color = "var(--teal)",
+  color = "var(--text)",
 }: {
   label: string;
   value: number;
@@ -144,13 +151,7 @@ export function Slider({
         max={max}
         value={value}
         onChange={(e) => onChange(+e.target.value)}
-        style={{
-          color,
-          background:
-            "linear-gradient(to right,currentColor " +
-            (value / max) * 100 +
-            "%,#2b3141 0)",
-        }}
+        style={{ color }}
       />
     </label>
   );

@@ -1,34 +1,27 @@
 import { useState, useMemo, type ReactNode } from "react";
-import {
-  Table2,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  X,
-  Copy,
-  KeyRound,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, X, Copy } from "lucide-react";
 import { access } from "@/engine/visibility";
 import { keys, type Photon } from "@/engine/simulate";
 import { useSim, type View } from "@/state/playback";
-import { describeState, Wheel, fmt, Modal, pct } from "./common";
+import { describeState, Wheel, fmt, Modal, pct, verdict } from "./common";
 
 const labels = [
-  "Photon index",
-  "Alice’s bits",
-  "Alice’s bases",
-  "Original polarization",
-  "Eve’s bases",
-  "Eve’s measured bits",
-  "Resent polarization",
-  "Bob’s bases",
-  "Bob’s measured bits",
-  "Basis match",
-  "Sifted bits",
-  "Sampled bits",
-  "Error status",
-  "Remaining key",
+  "Photon",
+  "Alice’s bit",
+  "Alice’s filter",
+  "Angle Alice sent",
+  "Eve’s filter",
+  "Eve’s reading",
+  "Angle Eve sent on",
+  "Bob’s filter",
+  "Bob’s reading",
+  "Filters match",
+  "Kept bits",
+  "Compared bits",
+  "Correct?",
+  "Key bits",
 ];
+const symbol = { Z: "+", X: "×" };
 function values(
   r: Photon,
   view: View,
@@ -52,12 +45,12 @@ function values(
   return [
     r.id,
     a.aliceBit ? r.alice.bit : null,
-    a.aliceBasis ? r.alice.basis : null,
+    a.aliceBasis ? symbol[r.alice.basis] : null,
     a.aliceState ? wheel(r.alice) : null,
-    a.eve ? r.eve?.basis : null,
+    a.eve && r.eve ? symbol[r.eve.basis] : null,
     a.eve ? r.eve?.bit : null,
     a.eve && r.eve ? wheel(r.eve) : null,
-    a.bobBasis ? r.bob.basis : null,
+    a.bobBasis ? symbol[r.bob.basis] : null,
     a.bobBit ? r.readout : null,
     a.match ? mark(r.match) : null,
     a.match && r.match ? bits : null,
@@ -72,7 +65,7 @@ function Journey({ r, close }: { r: Photon; close: () => void }) {
     sent = useSim((s) => s.sent);
   const a = access(r, view, stage, sent);
   return (
-    <Modal title={"Photon #" + r.id + " · " + view} close={close}>
+    <Modal title={"Photon #" + r.id} close={close}>
       <div className="stack">
         <div>
           {values(r, view, stage, sent, true).map((val, i) =>
@@ -87,29 +80,29 @@ function Journey({ r, close }: { r: Photon; close: () => void }) {
         {a.eve && (
           <p>
             {!r.eve
-              ? "No interception."
+              ? "Eve did not touch this photon."
               : a.aliceBasis
                 ? r.eve.basis === r.alice.basis
-                  ? "Eve measured in the preparation basis and resent the same state."
-                  : "Eve measured in the opposite basis. Her random outcome set a new polarization."
+                  ? "Eve guessed the right filter, so the photon she sent on was unchanged."
+                  : "Eve guessed the wrong filter, so the photon she sent on had a new angle."
                 : "Eve measured this photon and prepared a replacement."}
           </p>
         )}
         {view === "Observer" && a.bobBit && (
           <p>
-            Bob’s basis{" "}
+            Bob’s filter{" "}
             {r.bob.basis === (r.eve ?? r.alice).basis
-              ? "matched the arriving state, giving a deterministic"
-              : "differed from the arriving state, giving a random"}{" "}
+              ? "matched the arriving photon, giving a certain"
+              : "did not match the arriving photon, giving a random"}{" "}
             result of {r.bob.bit}.{" "}
             {r.bob.bit !== r.readout
               ? "Noise flipped it to " + r.readout + "."
-              : "No noise flip occurred."}{" "}
+              : "Noise did not change it."}{" "}
             {!r.match
-              ? "The bases differ, so this bit is excluded from QBER."
+              ? "Alice and Bob used different filters, so this photon is thrown away."
               : r.error
-                ? "The final bit differs from Alice’s and counts as an error."
-                : "The final bit agrees with Alice’s."}
+                ? "It differs from Alice’s bit, so it counts as an error."
+                : "It agrees with Alice’s bit."}
           </p>
         )}
         <p>
@@ -141,10 +134,7 @@ export function Comparison() {
   return (
     <section className="panel comparison">
       <div className="heading">
-        <h2>
-          <Table2 />
-          Photon comparison
-        </h2>
+        <h2>Every photon</h2>
         <div className="flex gap-2 items-center muted mono">
           <button
             className="plain"
@@ -176,12 +166,12 @@ export function Comparison() {
                   if (r) {
                     const a = access(r, view, stage, sent);
                     if (a.eve && r.eve && (j === 0 || (j >= 4 && j <= 6)))
-                      color = "purple";
+                      color = "intercepted";
                     if (a.match && !r.match) color = "discarded";
-                    if (a.match && r.match && j >= 9) color = "green";
-                    if (a.sample && r.sampled) color = "gold";
+                    if (a.match && r.match && j >= 9) color = "";
+                    if (a.sample && r.sampled) color = "sampled";
                     if (a.error && r.match && [1, 8, 10, 12, 13].includes(j))
-                      color = r.error ? "error" : "green";
+                      color = r.error ? "error" : color;
                   }
                   const val: ReactNode = j === 0 ? start + i + 1 : cells[i][j];
                   return (
@@ -208,18 +198,16 @@ export function Comparison() {
         </table>
       </div>
       <div className="legend">
-        {["Intercepted", "Matched", "Discarded", "Sampled", "Error"].map(
-          (l, i) => (
-            <span
-              key={l}
-              className={["purple", "green", "muted", "gold", "red"][i]}
-            >
-              ● <span>{l}</span>
-            </span>
-          ),
-        )}
+        {["Eve", "Kept", "Thrown away", "Compared", "Error"].map((l, i) => (
+          <span
+            key={l}
+            className={["intercepted", "", "discarded", "sampled", "error"][i]}
+          >
+            <span>{l}</span>
+          </span>
+        ))}
         <span className="ml-auto">
-          Select a column to inspect · Paired bits show Alice / Bob
+          Select a photon for its story. Paired bits show Alice / Bob.
         </span>
       </div>
       {id !== null && run?.photons[id] && (
@@ -242,21 +230,25 @@ export function Outcome() {
     abort = s.decision === "Exchange aborted";
   return (
     <section className="panel outcome stack">
-      <h2 className={abort ? "red" : "teal"}>
-        <KeyRound />
-        {stage === 6 ? "Error estimation" : s.decision}
+      <h2 className={abort ? "signal" : ""}>
+        {stage === 6 ? "Checking for a listener" : verdict(s)}
       </h2>
       <p>
-        Sample QBER = {s.sampleErrors} / {s.compared}{" "}
-        {s.compared ? "× 100 = " + pct(s.estimate) : "· No usable sample"}.{" "}
-        {s.compared} publicly compared bits removed.{" "}
         {s.estimate === null
-          ? "No decision can be made."
-          : (abort ? "Above" : "At or below") +
+          ? "No kept bits were compared, so there is nothing to judge."
+          : "Alice and Bob compared " +
+            s.compared +
+            " kept bits and found " +
+            s.sampleErrors +
+            " wrong. That is " +
+            pct(s.estimate) +
+            ", " +
+            (abort ? "above" : "not above") +
             " the " +
             run.settings.threshold +
-            "% warning threshold."}{" "}
-        {view === "Observer" && "Actual sifted QBER " + pct(s.actual) + "."}
+            "% limit."}{" "}
+        {view === "Observer" &&
+          "Across all kept bits the error rate is " + pct(s.actual) + "."}
       </p>
       {pair &&
         s.remaining > 0 &&
@@ -266,7 +258,7 @@ export function Outcome() {
           return (
             <div key={name} className="key">
               <b>
-                {name} · {abort ? "Rejected bits" : "Remaining bits"}
+                {name}’s {abort ? "rejected bits" : "key"}
               </b>
               <code>{value}</code>
               {!abort && s.estimate !== null && (
@@ -292,11 +284,9 @@ export function Outcome() {
       <p>
         {s.estimate !== null &&
           s.compared < 20 &&
-          "A small sample can miss errors. "}
-        Elevated QBER indicates disturbance. Noise can also cause errors. A
-        candidate still requires error reconciliation, privacy amplification and
-        authenticated classical communication. This educational threshold
-        depends on the security model and finite-key analysis.
+          "A small check can miss Eve. Send more photons for a firmer answer. "}
+        Noise can cause errors too. Real systems also fix leftover errors and
+        shorten the key before using it.
       </p>
     </section>
   );

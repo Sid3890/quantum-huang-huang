@@ -3,17 +3,11 @@ import { useSim } from "@/state/playback";
 import { Modal, Select, Slider, fmt } from "./common";
 import {
   ChevronRight,
-  SlidersHorizontal,
-  Zap,
-  VenetianMask,
-  Settings2,
   Play,
   Pause,
   SkipBack,
   SkipForward,
   RotateCcw,
-  Gauge,
-  RefreshCw,
 } from "lucide-react";
 const counts = [8, 16, 32, 64, 128, 256, 1024];
 function Toggle({
@@ -73,15 +67,35 @@ export function Controls() {
     );
   return (
     <aside className="panel settings">
-      <h2 className="flex items-center gap-2.5">
-        <SlidersHorizontal className="teal" size={18} />
-        Simulation controls
-      </h2>
       <fieldset disabled={demo}>
-        <div className="photons">
-          <span>
-            Number of photons {isCustom && <small>· 1–100,000</small>}
+        <div className="eveGroup">
+          <div className="flex justify-between items-center">
+            <h2>Eve, the eavesdropper</h2>
+            <Toggle
+              label="Eve mode"
+              active={s.eve}
+              onClick={() => configure({ eve: !s.eve })}
+            />
+          </div>
+          <span className={"mono " + (s.eve ? "signal" : "muted")}>
+            {s.eve ? "EVE ON" : "EVE OFF"}
           </span>
+          <p>
+            {s.eve
+              ? "Eve measures photons on the way and sends Bob replacements."
+              : "Nobody is listening. Turn Eve on to see what changes."}
+          </p>
+          <Slider
+            label="Photons Eve intercepts"
+            value={s.eve ? s.interception : 0}
+            max={100}
+            color="var(--signal)"
+            disabled={!s.eve}
+            onChange={(interception) => configure({ interception })}
+          />
+        </div>
+        <div className="photons">
+          <span>Photons to send {isCustom && <small>· 1–100,000</small>}</span>
           <div className="flex items-center gap-2">
             <Select
               value={isCustom ? "Custom" : fmt(s.count)}
@@ -110,27 +124,6 @@ export function Controls() {
             )}
           </div>
         </div>
-        <div className="eveGroup">
-          <div className="flex justify-between items-center">
-            <strong className="flex items-center gap-2">
-              <VenetianMask className="red" size={20} />
-              Eve mode
-            </strong>
-            <Toggle
-              label="Eve mode"
-              active={s.eve}
-              onClick={() => configure({ eve: !s.eve })}
-            />
-          </div>
-          <Slider
-            label="Interception probability"
-            value={s.eve ? s.interception : 0}
-            max={100}
-            color="var(--rose)"
-            disabled={!s.eve}
-            onChange={(interception) => configure({ interception })}
-          />
-        </div>
         <Slider
           label="Channel noise"
           value={s.noise}
@@ -138,10 +131,7 @@ export function Controls() {
           onChange={(noise) => configure({ noise })}
         />
         <div className="flex justify-between items-center">
-          <strong className="flex items-center gap-2">
-            <Zap size={17} className="muted" />
-            Fast simulation
-          </strong>
+          Skip the animation
           <Toggle
             label="Fast simulation"
             active={fast}
@@ -158,7 +148,6 @@ export function Controls() {
           />
         </div>
         <button className="advanced" onClick={() => open(true)}>
-          <Settings2 size={17} />
           Advanced settings
           <ChevronRight className="ml-auto" size={16} />
         </button>
@@ -168,23 +157,23 @@ export function Controls() {
           <div className="stack">
             <p>Changing the experiment resets the current run.</p>
             <Slider
-              label="Public sample"
+              label="Kept bits used for the check"
               value={s.sample}
               max={100}
               onChange={(sample) => configure({ sample })}
             />
             <Slider
-              label="QBER warning threshold"
+              label="Error limit"
               value={s.threshold}
               max={100}
               onChange={(threshold) => configure({ threshold })}
             />
             <p>
-              The 11% default is educational. The applicable limit depends on
-              the security model, post-processing and finite-key analysis.
+              11% is the usual limit for this method. Real systems work out
+              their own limit.
             </p>
             <div className="flex justify-between items-center">
-              Educational seed
+              Repeat the same random run
               <Toggle
                 label="Educational seed"
                 active={s.seed !== undefined}
@@ -195,7 +184,7 @@ export function Controls() {
             </div>
             {s.seed !== undefined && (
               <label>
-                Repeatable seed (0–4294967295)
+                Seed (0–4294967295)
                 <input
                   className="mt-2"
                   type="number"
@@ -224,7 +213,7 @@ export function Transport() {
     stage = useSim((s) => s.stage),
     demo = useSim((s) => !!s.demo),
     speed = useSim((s) => s.speed);
-  const { toggle, jump, skip, replay } = useSim.getState();
+  const { toggle, jump, skip, replay, reset } = useSim.getState();
   const running = status === "Running",
     busy = status === "Preparing",
     completed = status === "Complete";
@@ -232,13 +221,11 @@ export function Transport() {
     <div className="transport">
       <button className="primary" onClick={toggle} disabled={busy}>
         {running ? (
-          <Pause fill="currentColor" size={16} />
+          <Pause size={16} />
         ) : completed ? (
           <RotateCcw size={17} />
-        ) : busy ? (
-          <RefreshCw className="animate-spin" size={16} />
         ) : (
-          <Play size={16} fill="currentColor" />
+          <Play size={16} />
         )}
         {running
           ? "Pause"
@@ -250,7 +237,7 @@ export function Transport() {
                 ? "Resume"
                 : status === "Failed"
                   ? "Retry"
-                  : "Start simulation"}
+                  : "Send photons"}
       </button>
       {demo ? (
         <>
@@ -288,9 +275,13 @@ export function Transport() {
           </button>
         </>
       )}
+      {(stage > 0 || demo) && (
+        <button className="secondary" onClick={reset}>
+          {demo ? "Exit demo" : "Reset"}
+        </button>
+      )}
       <div className="ml-auto">
         <Select
-          icon={<Gauge size={17} />}
           label="Animation speed"
           value={speed + "×"}
           options={["0.25×", "0.5×", "1×", "1.5×", "2×", "4×", "8×"]}
