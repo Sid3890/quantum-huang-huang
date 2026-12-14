@@ -30,13 +30,13 @@ it("keeps every run short, however many photons it has", () => {
   for (const count of [20, 100, 1000]) {
     const { photons } = simulate({ ...defaults, count, seed: 5 });
     const total = photons.reduce((t, p) => t + duration(p, count, false), 0);
-    expect(total).toBeLessThan(18000);
+    expect(total).toBeLessThan(26000);
   }
 });
 it("applies Eve from the next photon and keeps earlier ones unchanged", () => {
   sim().configure({ eve: false, seed: 9 });
   sim().toggle();
-  sim().tick(trip(0) + trip(1) + 100);
+  sim().tick(trip(0) + trip(1) + 10);
   const before = sim().run!;
   sim().setEve(true);
   const after = sim().run!;
@@ -62,9 +62,9 @@ it("moves each photon from Alice to Bob and ends on Bob's angle", () => {
   const { photons } = simulate({ ...defaults, seed: 4 });
   for (const p of photons) {
     expect(frameAt(p, 0)).toMatchObject({ x: 0, angle: p.alice.angle });
-    const end = frameAt(p, 5000);
+    const end = frameAt(p, 10000);
     expect(end).toMatchObject({ phase: "read", x: 1 });
     expect((end.angle - p.bob.angle) % 180).toBeCloseTo(0);
-    expect(frameAt(p, 600)).toMatchObject({ phase: "eve", x: 0.5 });
+    expect(frameAt(p, 3000)).toMatchObject({ phase: "eve", x: 0.5 });
   }
 });

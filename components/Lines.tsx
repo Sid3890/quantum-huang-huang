@@ -2,6 +2,7 @@ import {
   CartesianGrid,
   ResponsiveContainer,
   LineChart,
+  ReferenceLine,
   Line,
   Tooltip,
   XAxis,
@@ -37,51 +38,61 @@ export function Lines({
   bySize?: boolean;
 }) {
   return (
-    <>
-      <div className="chart">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <LineChart
-            data={data}
-            margin={{ top: 10, right: 22, bottom: 0, left: 0 }}
-          >
-            <CartesianGrid
-              stroke="var(--hairline)"
-              strokeDasharray="4 4"
-              vertical={false}
-            />
-            <XAxis
-              dataKey="x"
-              type={bySize ? "category" : "number"}
-              domain={bySize ? undefined : [0, interception ? 100 : "dataMax"]}
-              unit={interception ? "%" : ""}
-              {...axis}
-              allowDecimals={false}
-            />
-            <YAxis width={49} unit="%" domain={[0, "auto"]} {...axis} />
-            <Tooltip {...tooltip} />
-            <Line
-              dataKey="Expected"
-              dot={false}
-              stroke="var(--text-muted)"
-              strokeDasharray="6 4"
-              strokeWidth={1.5}
-              isAnimationActive={false}
-            />
-            <Line
-              dataKey="Observed"
-              stroke="var(--text)"
-              dot={interception || data.length < 25}
-              strokeWidth={1.5}
-              connectNulls
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="legend">
-        <span>● Observed</span>
-        <span className="muted">━ Expected</span>
-      </div>
-    </>
+    <div className="chart">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <LineChart
+          data={data}
+          margin={{ top: 10, right: 22, bottom: 0, left: 0 }}
+        >
+          <CartesianGrid
+            stroke="var(--hairline)"
+            strokeDasharray="4 4"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="x"
+            type={bySize ? "category" : "number"}
+            domain={bySize ? undefined : [0, interception ? 100 : "dataMax"]}
+            unit={interception ? "%" : ""}
+            {...axis}
+            allowDecimals={false}
+          />
+          <YAxis
+            width={44}
+            unit="%"
+            domain={[0, interception ? 40 : "auto"]}
+            {...axis}
+          />
+          <ReferenceLine
+            y={11}
+            stroke="var(--hairline-hi)"
+            label={{
+              value: "11% limit",
+              position: "insideBottomRight",
+              fill: "var(--text-muted)",
+              fontSize: 12,
+            }}
+          />
+          <Tooltip {...tooltip} />
+          <Line
+            dataKey="Expected"
+            dot={false}
+            stroke="var(--text-muted)"
+            strokeDasharray="6 4"
+            strokeWidth={2}
+            isAnimationActive={false}
+          />
+          <Line
+            dataKey="Observed"
+            name="Measured"
+            stroke="var(--text)"
+            dot={interception || data.length < 25}
+            strokeWidth={2}
+            connectNulls
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

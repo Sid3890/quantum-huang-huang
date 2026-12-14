@@ -3,19 +3,111 @@ import { Download, Play } from "lucide-react";
 import { experiments } from "@/engine/experiments";
 import { compute } from "@/state/compute";
 import { download, type Result } from "@/state/export";
-import { fmt, pct } from "./common";
+import { Meter, fmt, pct, reason, verdict } from "./common";
 import { Lines } from "./Lines";
+import { Stage } from "./Stage";
+
+const columns = [
+  "Run",
+  "Photons",
+  "Eve reads",
+  "Noise",
+  "Kept",
+  "Expected errors",
+  "Measured errors",
+  "95% range",
+  "Errors in check",
+  "Bits left",
+  "Decision",
+];
+const span = (values: number[], show: (n: number) => string) => {
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  return low === high ? show(low) : `${show(low)} to ${show(high)}`;
+};
+const percent = (n: number) => n + "%";
+
+function Single({ result }: { result: Result }) {
+  const abort = result.decision === "Exchange aborted";
+  return (
+    <div className="outcome">
+      <div>
+        <span className="muted">Error rate (QBER)</span>
+        <b className={"mono rate" + (abort ? " signal" : "")}>
+          {result.estimate === null ? "—" : result.estimate.toFixed(1) + "%"}
+        </b>
+        <Meter rate={result.estimate} limit={11} />
+      </div>
+      <div>
+        <h3 className={abort ? "signal" : ""}>{verdict(result)}</h3>
+        <p>{reason(result, 11)}</p>
+      </div>
+    </div>
+  );
+}
+function Several({ results }: { results: Result[] }) {
+  const sweep = new Set(results.map((r) => r.count)).size === 1;
+  const levels = sweep ? [...new Set(results.map((r) => r.noise))] : [0];
+  return (
+    <div>
+      <p>
+        {sweep
+          ? "The more Eve reads, the more errors appear. Noise raises the starting point, so it can be mistaken for her."
+          : "With few photons the error rate jumps around. With thousands it settles near 25%."}
+      </p>
+      <div className={"charts" + (sweep ? "" : " one")}>
+        {levels.map((noise) => (
+          <div key={noise}>
+            <h3>
+              {sweep
+                ? noise
+                  ? `With ${noise}% noise`
+                  : "Without noise"
+                : "Error rate by number of photons"}
+            </h3>
+            <Lines
+              bySize={!sweep}
+              interception={sweep}
+              data={results
+                .filter((r) => !sweep || r.noise === noise)
+                .map((r) => ({
+                  x: sweep ? r.interception : r.count,
+                  Observed: r.actual,
+                  Expected: r.expected,
+                }))}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="legend">
+        <span>
+          <i /> Measured
+        </span>
+        <span>
+          <i className="dashed" /> Expected
+        </span>
+        <span className="muted">
+          {sweep
+            ? "Across: share of photons Eve reads. Up: error rate."
+            : "Across: photons sent. Up: error rate."}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function Lab({ active }: { active: boolean }) {
   const [selected, select] = useState(0),
     [busy, setBusy] = useState(false),
     [results, setResults] = useState<Result[]>([]),
     [error, fail] = useState(false);
-  const experiment = experiments[selected];
+  const experiment = experiments[selected],
+    { configs } = experiment;
   async function execute() {
     setBusy(true);
     fail(false);
     try {
-      const rows = await compute(experiment.configs);
+      const rows = await compute(configs);
       setResults((prior) => [
         ...rows.map((r) => ({
           ...r,
@@ -30,94 +122,121 @@ export function Lab({ active }: { active: boolean }) {
       setBusy(false);
     }
   }
-  const latest = results.filter((r) => r.batch === results[0].batch);
+  const own = results.filter((r) => r.experiment === experiment.name),
+    latest = own.filter((r) => r.batch === own[0].batch);
+  const attacks = configs.map((c) => (c.eve ? c.interception : 0)),
+    noises = configs.map((c) => c.noise),
+    eve = Math.max(...attacks) / 100,
+    noise = Math.max(...noises);
   return (
     <>
       <div className="title">
         <div>
           <h1>Experiments</h1>
-          <p>Run thousands of photons at once and compare the results.</p>
+          <p>
+            Send thousands of photons at once. Pick a question, run it, and read
+            the answer.
+          </p>
         </div>
       </div>
-      <div className="experiments">
-        {experiments.map((e, i) => (
-          <button
-            className={"panel " + (i === selected ? "picked" : "")}
-            key={e.name}
-            aria-pressed={i === selected}
-            disabled={busy}
-            onClick={() => select(i)}
-          >
-            <span className="mono muted">
-              0{i + 1} /{" "}
-              {e.configs.length === 1
-                ? "10,000 photons"
-                : e.configs.length + " runs"}
-            </span>
-            <h2>{e.name}</h2>
-            <p>{e.detail}</p>
-          </button>
-        ))}
-      </div>
-      <div className="title">
-        <button className="primary" onClick={execute} disabled={busy}>
-          <Play size={16} />
-          {busy
-            ? "Computing…"
-            : results[0]?.experiment === experiment.name
-              ? "Repeat experiment"
-              : "Run experiment"}
-        </button>
-        {!!results.length && (
-          <div className="flex gap-2">
+      <div className="lab">
+        <div className="experiments" role="group" aria-label="Experiments">
+          {experiments.map((e, i) => (
             <button
-              className="secondary"
-              onClick={() => download(results, "csv")}
-            >
-              <Download size={15} />
-              CSV
-            </button>
-            <button
-              className="secondary"
-              onClick={() => download(results, "json")}
-            >
-              <Download size={15} />
-              JSON
-            </button>
-            <button
-              className="secondary"
+              key={e.name}
+              aria-pressed={i === selected}
               disabled={busy}
-              onClick={() => setResults([])}
+              onClick={() => select(i)}
             >
-              Clear
+              <b>{e.name}</b>
+              <span>{e.detail}</span>
+            </button>
+          ))}
+        </div>
+        <section className="panel bench" aria-label={experiment.name}>
+          <div className="benchTop">
+            <h2>{experiment.question}</h2>
+            <button className="primary" onClick={execute} disabled={busy}>
+              <Play size={16} />
+              {busy
+                ? "Sending…"
+                : own.length
+                  ? "Repeat experiment"
+                  : "Run experiment"}
             </button>
           </div>
-        )}
+          {active && (
+            <Stage
+              eve={eve}
+              noise={noise / 20}
+              busy={busy}
+              roles={{
+                Alice: `Sends ${span(
+                  configs.map((c) => c.count),
+                  fmt,
+                )}`,
+                Eve: eve ? `Reads ${span(attacks, percent)}` : "Is away",
+                Bob: noise ? `${span(noises, percent)} noise` : "No noise",
+              }}
+            />
+          )}
+          <div className="benchResult" aria-live="polite">
+            {error && <p role="alert">Something went wrong. Run it again.</p>}
+            {!latest.length ? (
+              <p>Run the experiment to see the answer here.</p>
+            ) : latest.length === 1 ? (
+              <Single result={latest[0]} />
+            ) : (
+              active && <Several results={latest} />
+            )}
+          </div>
+        </section>
       </div>
-      {error && <p role="alert">Something went wrong. Run it again.</p>}
-      <section className="panel">
-        <div className="heading">
-          <h2>Results</h2>
-        </div>
-        {results.length ? (
-          <>
-            <div className="scroll">
+      {!!results.length && (
+        <details className="more">
+          <summary>
+            Every run so far<span>Full numbers and downloads</span>
+          </summary>
+          <div className="panel runs">
+            <div className="heading">
+              <p>
+                Measured errors count every kept bit. The decision uses only the
+                half that Alice and Bob check in public, with an 11% limit.
+              </p>
+              <div className="actions">
+                <button
+                  className="quiet"
+                  onClick={() => download(results, "csv")}
+                >
+                  <Download size={16} />
+                  CSV
+                </button>
+                <button
+                  className="quiet"
+                  onClick={() => download(results, "json")}
+                >
+                  <Download size={16} />
+                  JSON
+                </button>
+                <button
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => setResults([])}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div
+              className="scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Runs"
+            >
               <table className="results">
                 <thead>
                   <tr>
-                    {[
-                      "Trial",
-                      "Photons",
-                      "Eve",
-                      "Noise",
-                      "Sifted",
-                      "Expected",
-                      "Observed",
-                      "95% interval",
-                      "Sample QBER",
-                      "Bits left",
-                      "Decision",
-                    ].map((l) => (
+                    {columns.map((l) => (
                       <th key={l}>{l}</th>
                     ))}
                   </tr>
@@ -126,7 +245,7 @@ export function Lab({ active }: { active: boolean }) {
                   {results.map((r, i) => (
                     <tr key={i}>
                       <td>
-                        #{r.batch} · {r.experiment}
+                        {r.batch}. {r.experiment}
                       </td>
                       <td>{fmt(r.count)}</td>
                       <td>{r.interception}%</td>
@@ -149,47 +268,9 @@ export function Lab({ active }: { active: boolean }) {
                 </tbody>
               </table>
             </div>
-            <p className="legend">
-              Observed values use all sifted bits. Wilson 95% intervals estimate
-              the underlying error probability. Decisions use only the 50%
-              public sample and an 11% educational threshold.
-            </p>
-            {active && latest.length > 1 && (
-              <div className="charts">
-                {Array.from(new Set(latest.map((r) => r.noise))).map(
-                  (noise) => {
-                    const sweep = latest.length === 15;
-                    return (
-                      <div key={noise}>
-                        <h3>
-                          {sweep ? "Interception probability" : "Photon count"}{" "}
-                          vs. QBER · {noise}% noise
-                        </h3>
-                        <Lines
-                          bySize={!sweep}
-                          interception={sweep}
-                          data={latest
-                            .filter((r) => r.noise === noise)
-                            .map((r) => ({
-                              x: sweep ? r.interception : r.count,
-                              Observed: r.actual,
-                              Expected: r.expected,
-                            }))}
-                        />
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="stack">
-            Choose a preset and run it. Each trial stays here for comparison
-            until you clear the table or reload.
-          </p>
-        )}
-      </section>
+          </div>
+        </details>
+      )}
     </>
   );
 }

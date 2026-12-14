@@ -1,6 +1,5 @@
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { State } from "@/engine/quantum";
 import type { Summary } from "@/engine/simulate";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
@@ -16,40 +15,91 @@ export function verdict(s: Summary) {
     return "Few errors, but this check is too small to trust.";
   return "Few errors. The key looks safe.";
 }
-export const describeState = (s: State) =>
-  "Bit " +
-  s.bit +
-  " · " +
-  s.basis +
-  " basis · " +
-  s.angle +
-  "° · " +
-  s.ket +
-  " = [" +
-  s.vector
-    .map((v) =>
-      Math.abs(v) === Math.SQRT1_2 ? (v < 0 ? "−" : "") + "1/√2" : v,
-    )
-    .join(", ") +
-  "]";
-export function Wheel({ state, size = 24 }: { state: State; size?: number }) {
+export function reason(s: Summary, limit: number) {
+  if (s.estimate === null) return "Alice and Bob had no kept bits to compare.";
+  const result = `They compared ${fmt(s.compared)} kept bits and ${fmt(s.sampleErrors)} were wrong.`;
+  if (s.decision === "Exchange aborted")
+    return s.intercepted
+      ? `${result} That is over the ${limit}% limit, because Eve’s wrong guesses changed the light.`
+      : `${result} That is over the ${limit}% limit. This time the cause was noise, but they cannot tell the difference.`;
+  if (s.intercepted)
+    return `${result} Eve did read ${fmt(s.intercepted)} photons, but too few errors showed up. Send more photons, or let her listen for longer, and she is easier to catch.`;
+  return `${result} Nothing disturbed the light enough to worry about, so ${fmt(s.remaining)} secret bits are left for the key.`;
+}
+/** A ruler. Its marks light up to the value, like the scale on an instrument. */
+export function Ruler({
+  value,
+  max,
+  limit,
+}: {
+  value: number;
+  max: number;
+  limit?: number;
+}) {
+  const marks = 60,
+    lit = value > 0 ? Math.max(1, Math.round((value / max) * marks)) : 0;
+  const path = (from: number, to: number) => {
+    let d = "";
+    for (let i = from; i <= to; i++)
+      d += `M${i * 5 + 1} 20V${i % 10 === 0 ? 4 : i % 5 === 0 ? 9 : 13}`;
+    return d;
+  };
   return (
-    <span
-      className="wheel"
-      title={describeState(state)}
-      aria-label={describeState(state)}
-      style={{ width: size, height: size }}
+    <svg
+      className="ruler"
+      viewBox="0 0 302 20"
+      preserveAspectRatio="none"
+      aria-hidden="true"
     >
-      <svg
-        viewBox="0 0 32 32"
-        style={{ transform: "rotate(-" + state.angle + "deg)" }}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <path d="M3 16h26" vectorEffect="non-scaling-stroke" />
-      </svg>
-    </span>
+      <path d={path(0, marks)} className="unlit" />
+      {lit > 0 && <path d={path(0, Math.min(marks, lit))} className="lit" />}
+      {limit !== undefined && (
+        <path d={`M${(limit / max) * 300 + 1} 0V20`} className="limit" />
+      )}
+    </svg>
+  );
+}
+/** The error scale runs from 0% to this rate. */
+const TOP = 50;
+export function Meter({ rate, limit }: { rate: number | null; limit: number }) {
+  return (
+    <div className={"meter" + (rate !== null && rate > limit ? " signal" : "")}>
+      <Ruler value={Math.min(TOP, rate ?? 0)} max={TOP} limit={limit} />
+      <small style={{ marginLeft: (100 * limit) / TOP + "%" }}>
+        {limit}% limit
+      </small>
+    </div>
+  );
+}
+/** A few options side by side. The tone says whose choice it is. */
+export function Choice({
+  label,
+  options,
+  value,
+  onChange,
+  tone = "",
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+  tone?: string;
+}) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div className={tone}>
+        {options.map((v) => (
+          <button
+            key={v}
+            aria-pressed={v === value}
+            onClick={() => onChange(v)}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 export function Modal({

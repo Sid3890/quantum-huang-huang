@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { qber } from "@/engine/statistics";
 import { useSim } from "@/state/playback";
-import { Modal, Select, Slider, fmt } from "./common";
+import { Modal, Ruler, Select, Slider, fmt } from "./common";
+import { Dial } from "./Dial";
 
 const counts = [20, 50, 100, 500, 1000];
 const speeds = [0.25, 0.5, 1, 2, 4];
@@ -27,26 +29,64 @@ function Toggle({
     </button>
   );
 }
-export function EveSwitch() {
+function EveControls() {
   const eve = useSim((s) => s.settings.eve),
-    setEve = useSim((s) => s.setEve);
+    reads = useSim((s) => s.settings.interception),
+    { setEve, configure } = useSim.getState();
   return (
-    <div className="eveSwitch">
-      <span className={"mono " + (eve ? "signal" : "muted")}>
-        {eve ? "EVE ON" : "EVE OFF"}
-      </span>
-      <Toggle label="Eve" active={eve} onClick={() => setEve(!eve)} />
+    <div className={"tap" + (eve ? " on" : "")}>
+      <div className="lever">
+        <Toggle label="Eve" active={eve} onClick={() => setEve(!eve)} />
+        <span className={"mono " + (eve ? "signal" : "muted")}>
+          {eve ? "EVE ON" : "EVE OFF"}
+        </span>
+      </div>
+      <Dial
+        label="Eve reads"
+        value={reads}
+        disabled={!eve}
+        onChange={(interception) => configure({ interception })}
+      />
     </div>
   );
 }
-export function Transport() {
+function Progress() {
+  const run = useSim((s) => s.run),
+    sent = useSim((s) => s.sent),
+    count = useSim((s) => s.settings.count),
+    limit = useSim((s) => s.settings.threshold);
+  const last = run?.photons[sent - 1],
+    rate = last ? qber(last.sampleErrors, last.compared) : null;
+  return (
+    <div className="progress">
+      <div>
+        <span>
+          <b className="mono">{fmt(sent)}</b> of {fmt(count)} photons sent
+        </span>
+        <span>
+          Error rate (QBER){" "}
+          <b
+            className={
+              "mono live" + (rate !== null && rate > limit ? " signal" : "")
+            }
+          >
+            {rate === null ? "—" : rate.toFixed(1) + "%"}
+          </b>
+        </span>
+      </div>
+      <Ruler value={sent} max={count} />
+    </div>
+  );
+}
+/** The one bar of controls under the scene. */
+export function Console({ result }: { result?: () => void }) {
   const status = useSim((s) => s.status),
     { toggle, step, finish, reset } = useSim.getState();
-  const [advanced, open] = useState(false);
+  const [settings, open] = useState(false);
   const running = status === "running",
     done = status === "done";
   return (
-    <div className="transport">
+    <div className="console">
       <button className="primary" onClick={toggle}>
         {running ? (
           <Pause size={16} />
@@ -64,25 +104,35 @@ export function Transport() {
           }[status]
         }
       </button>
-      <button className="quiet" onClick={step} disabled={running || done}>
-        Send one
-      </button>
-      <button className="quiet" onClick={finish} disabled={done}>
-        Skip to result
-      </button>
-      <button className="quiet" onClick={reset} disabled={status === "idle"}>
-        Reset
-      </button>
+      <div className="keys">
+        <button onClick={step} disabled={running || done}>
+          Send one
+        </button>
+        {result ? (
+          <button onClick={result}>Show result</button>
+        ) : (
+          <button onClick={finish} disabled={done}>
+            Skip to result
+          </button>
+        )}
+        <button onClick={reset} disabled={status === "idle"}>
+          Reset
+        </button>
+      </div>
+      <Progress />
+      <EveControls />
       <button
-        className="quiet"
+        className="icon"
+        aria-label="Settings"
+        title="Settings"
         onClick={() => {
           if (running) toggle();
           open(true);
         }}
       >
-        Settings
+        <SlidersHorizontal size={16} />
       </button>
-      {advanced && <SettingsDialog close={() => open(false)} />}
+      {settings && <SettingsDialog close={() => open(false)} />}
     </div>
   );
 }
@@ -120,13 +170,6 @@ function SettingsDialog({ close }: { close: () => void }) {
         <details className="advanced">
           <summary>Advanced</summary>
           <div className="stack">
-            <Slider
-              label="Photons Eve intercepts"
-              value={s.interception}
-              max={100}
-              color="var(--signal)"
-              onChange={(interception) => configure({ interception })}
-            />
             <Slider
               label="Kept bits used for the check"
               value={s.sample}

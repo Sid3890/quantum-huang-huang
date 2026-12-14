@@ -17,10 +17,7 @@ export function Photons() {
   );
   return (
     <section className="photonList">
-      <div className="heading">
-        <h2>Every photon</h2>
-        <span className="muted">Select a row to read its story</span>
-      </div>
+      <p>Select a row to read its story.</p>
       <div className="scroll" tabIndex={0} role="region" aria-label="Photons">
         <table>
           <thead>
@@ -48,13 +45,13 @@ export function Photons() {
                       {p.id}
                     </button>
                   </td>
-                  <td>{p.alice.bit}</td>
-                  <td>{filter[p.alice.basis]}</td>
-                  <td>{filter[p.bob.basis]}</td>
-                  <td>
+                  <td className="alice">{p.alice.bit}</td>
+                  <td className="alice">{filter[p.alice.basis]}</td>
+                  <td className="bob">{filter[p.bob.basis]}</td>
+                  <td className="bob">
                     <span className={p.error ? "error" : ""}>{p.readout}</span>
                   </td>
-                  <td className="result">
+                  <td className="outcomeCell">
                     {!p.match
                       ? "Thrown away"
                       : (p.error ? "Error" : "Kept") +

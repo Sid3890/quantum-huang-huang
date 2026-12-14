@@ -1,15 +1,19 @@
 import type { Photon } from "../engine/simulate";
 
 /** The first photons play slowly enough to follow. The rest stream past. */
-export const SLOW = 3;
+export const SLOW = 2;
 const STREAM = 6000;
-const TRAVEL = 900,
-  TO_EVE = 450,
-  COLLAPSE = 400,
-  PAUSE = 300,
-  READ = 700;
+// Long enough to read the caption at each stop.
+const DIRECT = 2600,
+  TO_EVE = 2400,
+  RESEND = 1600,
+  COLLAPSE = 700,
+  PAUSE = 1800,
+  READ = 2400;
 
 export type Phase = "out" | "eve" | "resend" | "bob" | "read";
+/** The three states a photon passes through. */
+export type Cast = Pick<Photon, "alice" | "eve" | "bob">;
 export interface Frame {
   phase: Phase;
   /** 0 is Alice, 1 is Bob. */
@@ -18,11 +22,11 @@ export interface Frame {
 }
 export const isSlow = (index: number, stepping: boolean) =>
   stepping || index < SLOW;
-const slowTime = (p: Photon) =>
-  (p.eve ? TO_EVE + COLLAPSE + PAUSE + TRAVEL : TRAVEL) + COLLAPSE + READ;
+export const flightTime = (p: Cast) =>
+  (p.eve ? TO_EVE + COLLAPSE + PAUSE + RESEND : DIRECT) + COLLAPSE + READ;
 export const duration = (p: Photon, count: number, stepping: boolean) =>
   isSlow(p.id - 1, stepping)
-    ? slowTime(p)
+    ? flightTime(p)
     : Math.min(400, STREAM / (count - SLOW));
 
 function turn(from: number, to: number, t: number) {
@@ -30,7 +34,7 @@ function turn(from: number, to: number, t: number) {
   const by = ((((to - from) % 180) + 270) % 180) - 90;
   return from + by * (1 - (1 - Math.min(1, t)) ** 3);
 }
-export function frameAt(p: Photon, ms: number): Frame {
+export function frameAt(p: Cast, ms: number): Frame {
   let t = ms,
     start = 0,
     angle = p.alice.angle;
@@ -47,13 +51,14 @@ export function frameAt(p: Photon, ms: number): Frame {
     start = 0.5;
     angle = p.eve.angle;
   }
-  if (t < TRAVEL)
+  const travel = p.eve ? RESEND : DIRECT;
+  if (t < travel)
     return {
       phase: p.eve ? "resend" : "out",
-      x: start + (t / TRAVEL) * (1 - start),
+      x: start + (t / travel) * (1 - start),
       angle,
     };
-  t -= TRAVEL;
+  t -= travel;
   return {
     phase: t < COLLAPSE ? "bob" : "read",
     x: 1,

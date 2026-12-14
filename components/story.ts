@@ -39,7 +39,7 @@ export function caption(
   if (paused && !elapsed && sent)
     return `Photon ${sent}. ${story(run.photons[sent - 1])}`;
   if (!isSlow(sent, stepping))
-    return "Now the rest, faster. Watch the error rate below.";
+    return "Now the rest, faster. Watch the error rate.";
   const { phase } = frameAt(p, elapsed);
   const says = {
     out: `Alice sends a ${p.alice.bit} through her ${filter[p.alice.basis]} filter. That sets the angle of the light.`,

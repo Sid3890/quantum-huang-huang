@@ -3,17 +3,25 @@
   color-scheme: dark;
 
   --bg: #0b0c0e;
-  --panel: #111316;
-  --panel-raised: #16191d;
+  --panel: #15171b;
+  --panel-raised: #1e2126;
   --hairline: #262a30;
   --hairline-hi: #3a404a;
   --text: #e7e4dd;
   --text-muted: #8a8f98;
   --text-faint: #5c626c;
   /* Eve, errors and abort only. */
-  --signal: #e8572a;
-  --bob: #7c8a9a;
+  --signal: #f56a2c;
+  /* People stay neutral, so color always means the angle of the light. */
+  --alice: #c9c5bc;
+  --bob: #c9c5bc;
+  --angle-0: #f3ebda;
+  --angle-45: #e2b22e;
+  --angle-90: #b8304a;
+  --angle-135: #c9788f;
   --ok: #e7e4dd;
+  /* What a scene sits on. Plates set it to --panel. */
+  --surface: var(--bg);
 
   --font-sans:
     var(--font-source-sans), "Source Sans 3", "Helvetica Neue", Arial,
