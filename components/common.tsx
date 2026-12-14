@@ -1,5 +1,5 @@
-import { ChevronDown, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Summary } from "@/engine/simulate";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
@@ -107,67 +107,59 @@ export function Modal({
   children,
   close,
   wide = false,
+  drawer = false,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  /** Slides in from the right and leaves the scene in view. */
+  drawer?: boolean;
 }) {
+  const [leaving, leave] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const el = ref.current!;
+    const el = ref.current!,
+      opener = document.activeElement as HTMLElement | null;
     el.showModal();
-    return () => el.close();
+    return () => {
+      el.close();
+      // Keyboard users carry on from the button they pressed.
+      opener?.focus?.();
+    };
   }, []);
+  const done = () => {
+    if (!drawer) return close();
+    leave(true);
+    setTimeout(close, 200);
+  };
   return (
     <dialog
       aria-label={title}
       ref={ref}
-      className={wide ? "wide" : ""}
-      onCancel={close}
+      className={
+        (wide ? "wide" : "") +
+        (drawer ? "drawer" : "") +
+        (leaving ? " leaving" : "")
+      }
+      onCancel={(e) => {
+        e.preventDefault();
+        done();
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target === ref.current) done();
       }}
     >
       <div>
         <div className="heading">
           <h2>{title}</h2>
-          <button aria-label="Close" className="icon" onClick={close}>
+          <button aria-label="Close" className="icon" onClick={done}>
             <X size={16} />
           </button>
         </div>
         {children}
       </div>
     </dialog>
-  );
-}
-export function Select({
-  value,
-  label,
-  options,
-  onChange,
-  disabled = false,
-}: {
-  value: string;
-  label: string;
-  options: string[];
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="select">
-      <select
-        aria-label={label}
-        disabled={disabled}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
-      <ChevronDown size={15} />
-    </label>
   );
 }
 export function Slider({
@@ -193,16 +185,18 @@ export function Slider({
           {value}%
         </b>
       </span>
-      <input
-        aria-label={label}
-        type="range"
-        disabled={disabled}
-        min={0}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(+e.target.value)}
-        style={{ color }}
-      />
+      <div className="scale" style={{ color }}>
+        <Ruler value={value} max={max} />
+        <input
+          aria-label={label}
+          type="range"
+          disabled={disabled}
+          min={0}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(+e.target.value)}
+        />
+      </div>
     </label>
   );
 }

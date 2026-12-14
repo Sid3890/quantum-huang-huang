@@ -30,7 +30,7 @@ export const experiments = [
   {
     name: "Eve and noise together",
     detail: "15 runs, side by side",
-    question: "How do spying and noise add up?",
+    question: "Can Alice and Bob tell noise from Eve?",
     configs: [0, 5, 10].flatMap((n) =>
       [0, 25, 50, 75, 100].map((p) => setting(p, n)),
     ),

@@ -3,29 +3,34 @@ import { useRef, type PointerEvent } from "react";
 const START = -135,
   SWEEP = 270,
   MARKS = 40;
-const spot = (value: number, r: number) => {
-  const a = ((START + (value / 100) * SWEEP - 90) * Math.PI) / 180;
+/** A point on the knob. 0 is the start of the turn and 1 is the end. */
+const spot = (part: number, r: number) => {
+  const a = ((START + part * SWEEP - 90) * Math.PI) / 180;
   return `${(32 + Math.cos(a) * r).toFixed(2)} ${(32 + Math.sin(a) * r).toFixed(2)}`;
 };
 const ticks = (from: number, to: number) =>
   Array.from({ length: MARKS + 1 }, (_, i) => i)
     .filter((i) => i >= from && i <= to)
     .map((i) => {
-      const at = (i / MARKS) * 100;
+      const at = i / MARKS;
       return `M${spot(at, i % 10 ? 27 : 24.5)}L${spot(at, 31)}`;
     })
     .join("");
 
-/** A turning knob from 0 to 100%. Underneath it is an ordinary slider. */
+/** A turning knob. Underneath it is an ordinary slider. */
 export function Dial({
   label,
   value,
   onChange,
+  max = 100,
+  step = 5,
   disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
+  max?: number;
+  step?: number;
   disabled?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -37,10 +42,10 @@ export function Dial({
     if (Math.hypot(dx, dy) < 6) return;
     let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
     if (angle > 180) angle -= 360;
-    const next = Math.round(((angle - START) / SWEEP) * 20) * 5,
-      kept = Math.max(0, Math.min(100, next));
+    const next = Math.round((((angle - START) / SWEEP) * max) / step) * step,
+      kept = Math.max(0, Math.min(max, next));
     // Stops at the ends instead of jumping across the gap.
-    if (kept !== value && Math.abs(kept - value) < 75) onChange(kept);
+    if (kept !== value && Math.abs(kept - value) < max * 0.75) onChange(kept);
   }
   return (
     <label className="dial">
@@ -56,11 +61,11 @@ export function Dial({
       >
         <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
           <path d={ticks(0, MARKS)} className="unlit" />
-          <path d={ticks(0, (value / 100) * MARKS)} className="lit" />
+          <path d={ticks(0, (value / max) * MARKS)} className="lit" />
           <circle cx="32" cy="32" r="19" />
           <g
             style={{
-              transform: `rotate(${START + (value / 100) * SWEEP}deg)`,
+              transform: `rotate(${START + (value / max) * SWEEP}deg)`,
             }}
           >
             <path d="M32 15v9" className="hand" />
@@ -71,8 +76,8 @@ export function Dial({
         ref={input}
         type="range"
         min={0}
-        max={100}
-        step={5}
+        max={max}
+        step={step}
         value={value}
         disabled={disabled}
         aria-label={label}

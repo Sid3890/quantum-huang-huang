@@ -28,6 +28,18 @@ export function readInks(el: Element): Inks | null {
   return { bg, alice, bob, eve, dust, angles };
 }
 
+/** The same colors with the light turned neutral by this much, 0 to 1. */
+export function plainLight(inks: Inks, by: number): Inks {
+  const gray = parse(inks.alice);
+  if (by < 0.01 || !gray) return inks;
+  return {
+    ...inks,
+    angles: inks.angles.map((c) =>
+      c.map((v, i) => v + (gray[i] - v) * by),
+    ) as Rgb[],
+  };
+}
+
 const place = (angle: number) => {
   const turn = (((angle % 180) + 180) % 180) / 45,
     from = Math.floor(turn) % 4;

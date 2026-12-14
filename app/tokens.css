@@ -11,14 +11,14 @@
   --text-muted: #8a8f98;
   --text-faint: #5c626c;
   /* Eve, errors and abort only. */
-  --signal: #f56a2c;
+  --signal: #ff6a1f;
   /* People stay neutral, so color always means the angle of the light. */
   --alice: #c9c5bc;
   --bob: #c9c5bc;
-  --angle-0: #f3ebda;
-  --angle-45: #e2b22e;
-  --angle-90: #b8304a;
-  --angle-135: #c9788f;
+  --angle-0: #fff0cc;
+  --angle-45: #ffc02e;
+  --angle-90: #e0245e;
+  --angle-135: #ff9bd0;
   --ok: #e7e4dd;
   /* What a scene sits on. Plates set it to --panel. */
   --surface: var(--bg);
@@ -35,6 +35,7 @@
   --size-caption: 20px;
   --size-title: 28px;
   --size-readout: 40px;
+  --size-display: 48px;
 
   --space-1: 4px;
   --space-2: 8px;

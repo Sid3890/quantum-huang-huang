@@ -5,7 +5,7 @@ import { useSim } from "@/state/playback";
 import { frameAt, isSlow } from "@/state/timeline";
 import { drawBeam } from "./beam";
 import { drawOrb } from "./orb";
-import { lightColor, readInks, type Inks } from "./palette";
+import { lightColor, plainLight, readInks, type Inks } from "./palette";
 
 export type Name = "Alice" | "Eve" | "Bob";
 export type Filters = Record<Name, Basis | null>;
@@ -13,17 +13,28 @@ const names = ["Alice", "Eve", "Bob"] as const;
 const FLIGHT = 900;
 const INTRO = 2000;
 const TILT = 0.38;
-const SEEN = "qubit-intro";
+/** Set in sessionStorage once the opening has been watched or skipped. */
+export const SEEN = "qubit-intro";
 
 export interface SceneProps {
   active?: Name | null;
   filters?: Filters;
   /** How much of the light Eve reads, 0 to 1. Left out, the scene follows the simulator. */
   eve?: number;
+  /** How badly she disturbs the light. Left out, it matches how much she reads. */
+  damage?: number;
+  /** An ordinary signal, with no angles of light to see. */
+  plain?: boolean;
+  /** Bob keeps finding errors. */
+  alarm?: boolean;
+  /** Leaves room for a list on the left. */
+  shelf?: boolean;
+  /** The one to look at. The others dim. */
+  subject?: Name;
+  /** Which screen this is. The orbs turn as it changes. */
+  at?: number;
   noise?: number;
   busy?: boolean;
-  /** Fills the window, rather than sitting inside a page. */
-  full?: boolean;
   /** Makes room for a panel on the right. */
   aside?: boolean;
 }
@@ -31,6 +42,33 @@ export interface SceneProps {
 /** Width of the results panel. Matches .result in the stylesheet. */
 const panelWidth = (width: number) =>
   Math.min(460, Math.max(380, width * 0.3)) + 24;
+
+/** Space under an orb for its name and role, from the top of the name. */
+const NAMES = 45;
+/** Where the words end and the controls begin, ignoring any movement. */
+function edges(host: HTMLElement, narrow: boolean) {
+  const theatre = host.parentElement;
+  if (!theatre) return null;
+  const find = (s: string) => theatre.querySelector<HTMLElement>(s);
+  const top = (el: HTMLElement | null) => {
+    let sum = 0;
+    for (; el && el !== theatre; el = el.offsetParent as HTMLElement | null)
+      sum += el.offsetTop;
+    return sum;
+  };
+  const words = (narrow && find(".questions")) || find("[data-words]"),
+    // Notes about one photon use the space where the caption was.
+    noted = find(".note"),
+    controls = (noted && find(".console")) || find(".deckArea");
+  return {
+    names: noted ? (narrow ? 186 : 112) : NAMES,
+    from: words ? top(words) + words.offsetHeight : 0,
+    to: controls ? top(controls) : theatre.clientHeight - 24,
+  };
+}
+
+/** Where the list of questions ends. Matches .questions in the stylesheet. */
+const shelfWidth = (width: number) => Math.max(24, (width - 1200) / 2) + 272;
 
 /**
  * Alice, Eve and Bob, the light between them, and the photons streaming past.
@@ -54,9 +92,9 @@ export function Scene(props: SceneProps) {
     if (!ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const orbs = {
-      Alice: { yaw: 0, pitch: TILT, push: 0, lit: 0, filter: 0 },
-      Eve: { yaw: 2, pitch: TILT, push: 0, lit: 0, filter: 45 },
-      Bob: { yaw: 4, pitch: TILT, push: 0, lit: 0, filter: 0 },
+      Alice: { yaw: 0, pitch: TILT, push: 0, lit: 0, filter: 0, show: 1 },
+      Eve: { yaw: 2, pitch: TILT, push: 0, lit: 0, filter: 45, show: 1 },
+      Bob: { yaw: 4, pitch: TILT, push: 0, lit: 0, filter: 0, show: 1 },
     };
     const pulses: Record<Name, { color: string; t: number } | null> = {
       Alice: null,
@@ -75,20 +113,31 @@ export function Scene(props: SceneProps) {
       energy = 0.7,
       noise = 0,
       room = 0,
+      from = 0,
+      to = 0,
+      under = NAMES,
+      gap = { from: 0, to: 0, names: NAMES },
+      looked = 0,
+      leaving = false,
+      left = 0,
+      at = first.at ?? 0,
+      neutral = 0,
+      fresh = true,
+      alarmed = 0,
       focus = 0,
       hold = 0,
       seen = 0,
       xs: [number, number, number] = [0, 0, 0],
       y = 0,
-      eve = first.eve ?? (first.settings.eve ? 1 : 0);
+      eve = first.eve ?? (first.settings.eve ? 1 : 0),
+      damage = eve;
     let stream: { photon: Photon; age: number }[] = [];
     let began: number | null = null,
-      ready = !first.full || still.matches || !!sessionStorage.getItem(SEEN);
+      ready = still.matches || !!sessionStorage.getItem(SEEN);
     let held: { name: Name; x: number; y: number } | null = null;
 
     const skip = () => {
       ready = true;
-      sessionStorage.setItem(SEEN, "1");
     };
     const pulse = (name: Name, color: string) => {
       const p = pulses[name];
@@ -104,18 +153,40 @@ export function Scene(props: SceneProps) {
         canvas.height = Math.round(height * ratio);
       }
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const { full, aside } = latest.current,
+      const { aside, shelf } = latest.current,
         wide = width > 1000,
-        target = aside && wide ? panelWidth(width) : 0;
+        target = aside && !leaving && wide ? panelWidth(width) : 0;
       room += (target - room) * (still.matches ? 1 : Math.min(1, dt * 9));
-      if (Math.abs(target - room) < 0.5) room = target;
-      const space = width - room,
+      // Narrow windows have no side panel, so give the space back at once.
+      if (!wide || Math.abs(target - room) < 0.5) room = target;
+      const glide = (value: number, goal: number) =>
+        fresh || still.matches
+          ? goal
+          : value + (goal - value) * Math.min(1, dt * 8);
+      // Asking the page for sizes is slow, so do it a few times a second.
+      if (fresh || still.matches || ++looked % 8 === 0) {
+        gap = edges(host, !wide) ?? gap;
+        // Move back as a drawer slides away, not after it has gone.
+        leaving = !!host.parentElement?.querySelector("dialog.leaving");
+      }
+      from = glide(from, gap.from);
+      to = glide(to, gap.to);
+      under = glide(under, gap.names);
+      left = wide ? glide(left, shelf ? shelfWidth(width) : 0) : 0;
+      const space = width - room - left,
         edge = width > 720 ? 0.16 : 0.17;
-      radius = full
-        ? Math.min(height * 0.205, space * (width > 720 ? 0.112 : 0.115))
-        : Math.min(height * 0.25, space * (width > 720 ? 0.085 : 0.11));
-      y = height * (full ? 0.415 : 0.4);
-      xs = [space * edge, space / 2, space * (1 - edge)];
+      // An orb, then its name starting 1.3 radii below the center.
+      const free = Math.max(0, to - from - under - 16);
+      radius = Math.max(
+        24,
+        Math.min(
+          height * 0.205,
+          space * (width > 720 ? 0.112 : 0.115),
+          free / 2.35,
+        ),
+      );
+      y = from + 8 + radius * 1.05 + Math.max(0, free - radius * 2.35) / 2;
+      xs = [left + space * edge, left + space / 2, left + space * (1 - edge)];
       const place: Record<string, number> = {
         "--ax": xs[0],
         "--ex": xs[1],
@@ -174,6 +245,8 @@ export function Scene(props: SceneProps) {
         for (; seen < s.sent; seen++)
           if (!isSlow(seen, false)) {
             const next = s.run.photons[seen];
+            // Big runs would draw a solid wall, so show one every few frames.
+            if (stream.length && stream[stream.length - 1].age < 45) continue;
             stream.push({ photon: next, age: 0 });
             pulse("Alice", lightColor(inks!, next.alice.angle));
           }
@@ -229,10 +302,32 @@ export function Scene(props: SceneProps) {
         ease = still.matches ? 1 : Math.min(1, dt * 4);
       const { settings: set } = current;
       const reads = set.eve ? set.interception / 100 : 0;
-      eve += ((current.eve ?? reads) - eve) * ease;
+      const present = current.eve ?? reads,
+        harm = current.damage ?? present,
+        gray = current.plain ? 1 : 0;
+      if (fresh) {
+        eve = present;
+        damage = harm;
+        neutral = gray;
+        fresh = false;
+      }
+      eve += (present - eve) * ease;
+      damage += (harm - damage) * ease;
+      neutral += (gray - neutral) * ease;
+      const ink = plainLight(inks!, neutral);
+      if (current.alarm && ready && time - alarmed > 1.1) {
+        alarmed = time;
+        pulse("Bob", ink.eve);
+      }
       noise += ((live ? set.noise / 20 : (current.noise ?? 0)) - noise) * ease;
       energy += ((running ? 1 : 0.72) - energy) * ease;
       flow += dt * (running ? 3.4 : 1.2);
+
+      const to = current.at ?? 0;
+      if (to !== at) {
+        for (const name of names) orbs[name].push += to > at ? -5 : 5;
+        at = to;
+      }
 
       let grown = 1;
       if (!ready) {
@@ -249,6 +344,8 @@ export function Scene(props: SceneProps) {
         const orb = orbs[name],
           lit = current.active === name || held?.name === name ? 1 : 0;
         orb.lit += (lit - orb.lit) * Math.min(1, dt * 8);
+        const dim = current.subject && current.subject !== name ? 0.5 : 1;
+        orb.show += (dim - orb.show) * ease;
         if (held?.name !== name) {
           orb.yaw += dt * (running ? 0.5 : 0.22) + orb.push * dt;
           orb.push *= Math.exp(-dt * 2);
@@ -260,6 +357,7 @@ export function Scene(props: SceneProps) {
           target = (basis ? basis === "X" : idle) ? 45 : 0;
         orb.filter +=
           (target - orb.filter) * (still.matches ? 1 : Math.min(1, dt * 9));
+        const here = name === "Eve" ? 0.22 + 0.78 * eve : 1;
         const p = pulses[name];
         if (p && (p.t += dt * 1.7) > 1) pulses[name] = null;
         return {
@@ -268,15 +366,17 @@ export function Scene(props: SceneProps) {
           y,
           r: radius,
           lean: [-0.42, 0.3, 0.46][i],
+          specks: name !== "Eve",
           ink: [inks!.alice, inks!.eve, inks!.bob][i],
-          show: name === "Eve" ? 0.22 + 0.78 * eve : 1,
+          show: orb.show * here,
+          solid: here,
           grow: part(i * 0.12, 0.62 + i * 0.12),
           pulse: pulses[name],
           time,
         };
       });
       if (eve < 0.03) looks[1].ink = inks!.bob;
-      for (const look of looks) drawOrb(ctx, look, inks!, false);
+      for (const look of looks) drawOrb(ctx, look, ink, false);
       drawBeam(
         ctx,
         {
@@ -285,16 +385,16 @@ export function Scene(props: SceneProps) {
           swing: radius * 1.02 * energy,
           flow,
           time,
-          eve,
+          damage,
           noise,
           grow: part(0.45, 1),
           focus,
           hold,
         },
-        inks!,
+        ink,
       );
       if (live) drawPhotons(dt);
-      for (const look of looks) drawOrb(ctx, look, inks!, true);
+      for (const look of looks) drawOrb(ctx, look, ink, true);
     }
 
     const restart = () => {

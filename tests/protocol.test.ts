@@ -76,13 +76,18 @@ it("handles tiny keys, empty samples and threshold boundaries", () => {
   }
 });
 it("gives the same run for the same seed and Eve changes", () => {
-  const settings = { ...defaults, seed: 3, changes: [{ at: 40, eve: false }] };
+  const settings = {
+    ...defaults,
+    count: 100,
+    seed: 3,
+    changes: [{ at: 40, eve: false }],
+  };
   const run = simulate(settings);
   expect(run).toEqual(simulate(settings));
   expect(run.summary.intercepted).toBe(40);
   expect(run.summary.interception).toBe(40);
   expect(run.photons.slice(0, 40)).toEqual(
-    simulate({ ...defaults, seed: 3 }).photons.slice(0, 40),
+    simulate({ ...defaults, count: 100, seed: 3 }).photons.slice(0, 40),
   );
 });
 it("matches the required ranges at 10,000 photons", () => {

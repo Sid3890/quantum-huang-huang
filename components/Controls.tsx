@@ -1,8 +1,8 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { qber } from "@/engine/statistics";
 import { useSim } from "@/state/playback";
-import { Modal, Ruler, Select, Slider, fmt } from "./common";
+import { Choice, Modal, Ruler, Slider, fmt } from "./common";
 import { Dial } from "./Dial";
 
 const counts = [20, 50, 100, 500, 1000];
@@ -79,10 +79,16 @@ function Progress() {
   );
 }
 /** The one bar of controls under the scene. */
-export function Console({ result }: { result?: () => void }) {
+export function Console({
+  result,
+  settings,
+}: {
+  /** Brings back a hidden result. */
+  result?: () => void;
+  settings: () => void;
+}) {
   const status = useSim((s) => s.status),
     { toggle, step, finish, reset } = useSim.getState();
-  const [settings, open] = useState(false);
   const running = status === "running",
     done = status === "done";
   return (
@@ -127,98 +133,104 @@ export function Console({ result }: { result?: () => void }) {
         title="Settings"
         onClick={() => {
           if (running) toggle();
-          open(true);
+          settings();
         }}
       >
         <SlidersHorizontal size={16} />
       </button>
-      {settings && <SettingsDialog close={() => open(false)} />}
     </div>
   );
 }
-function SettingsDialog({ close }: { close: () => void }) {
+/** One setting: the control, and a sentence saying what it does. */
+function Setting({ note, children }: { note: string; children: ReactNode }) {
+  return (
+    <div className="setting">
+      {children}
+      <p>{note}</p>
+    </div>
+  );
+}
+export function SettingsDrawer({ close }: { close: () => void }) {
   const s = useSim((x) => x.settings),
     speed = useSim((x) => x.speed),
     { configure, setSpeed } = useSim.getState();
   return (
-    <Modal title="Settings" close={close}>
-      <div className="stack">
-        <div className="choose">
-          <span>Photons to send</span>
-          <Select
+    <Modal title="Settings" drawer close={close}>
+      <div className="settings">
+        <Setting note="More photons make the check more certain. The run stays short.">
+          <Choice
             label="Photons to send"
             value={fmt(s.count)}
             options={counts.map(fmt)}
             onChange={(v) => configure({ count: Number(v.replace(",", "")) })}
           />
-        </div>
-        <div className="choose">
-          <span>Speed</span>
-          <Select
+        </Setting>
+        <Setting note="Slow it down to follow each photon.">
+          <Choice
             label="Speed"
             value={speed + "×"}
             options={speeds.map((v) => v + "×")}
             onChange={(v) => setSpeed(parseFloat(v))}
           />
-        </div>
-        <Slider
-          label="Channel noise"
-          value={s.noise}
-          max={20}
-          onChange={(noise) => configure({ noise })}
-        />
+        </Setting>
+        <Setting note="Real cables flip some bits by accident. Watch the beam shake.">
+          <Dial
+            label="Channel noise"
+            value={s.noise}
+            max={20}
+            step={1}
+            onChange={(noise) => configure({ noise })}
+          />
+        </Setting>
         <details className="advanced">
           <summary>Advanced</summary>
-          <div className="stack">
-            <Slider
-              label="Kept bits used for the check"
-              value={s.sample}
-              max={100}
-              onChange={(sample) => configure({ sample })}
-            />
-            <Slider
-              label="Error limit"
-              value={s.threshold}
-              max={50}
-              onChange={(threshold) => configure({ threshold })}
-            />
-            <p>
-              11% is the usual limit for this method. Real systems work out
-              their own.
-            </p>
-            <div className="flex justify-between items-center">
-              Repeat the same random run
-              <Toggle
-                label="Repeat the same random run"
-                active={s.seed !== undefined}
-                onClick={() =>
-                  configure({ seed: s.seed === undefined ? 42 : undefined })
-                }
+          <div className="settings">
+            <Setting note="Alice and Bob compare this share in public, then discard it.">
+              <Dial
+                label="Kept bits checked"
+                value={s.sample}
+                onChange={(sample) => configure({ sample })}
               />
-            </div>
-            {s.seed !== undefined && (
-              <label>
-                Seed
-                <input
-                  className="mt-2"
-                  type="number"
-                  min={0}
-                  max={4294967295}
-                  defaultValue={s.seed}
-                  onChange={(e) => {
-                    if (e.target.value && e.target.validity.valid)
-                      configure({ seed: +e.target.value });
-                  }}
-                  onBlur={(e) => (e.target.value = String(s.seed))}
+            </Setting>
+            <Setting note="Above this they throw the key away. 11% is the usual limit for this method.">
+              <Slider
+                label="Error limit"
+                value={s.threshold}
+                max={50}
+                onChange={(threshold) => configure({ threshold })}
+              />
+            </Setting>
+            <Setting note="Uses the same random choices every time, so you can compare runs.">
+              <div className="flex justify-between items-center">
+                <span>Repeat the same random run</span>
+                <Toggle
+                  label="Repeat the same random run"
+                  active={s.seed !== undefined}
+                  onClick={() =>
+                    configure({ seed: s.seed === undefined ? 42 : undefined })
+                  }
                 />
-              </label>
-            )}
+              </div>
+              {s.seed !== undefined && (
+                <label className="seed">
+                  Seed
+                  <input
+                    type="number"
+                    min={0}
+                    max={4294967295}
+                    defaultValue={s.seed}
+                    onChange={(e) => {
+                      if (e.target.value && e.target.validity.valid)
+                        configure({ seed: +e.target.value });
+                    }}
+                    onBlur={(e) => (e.target.value = String(s.seed))}
+                  />
+                </label>
+              )}
+            </Setting>
           </div>
         </details>
         <p>Changing anything except speed starts a new run.</p>
-        <button className="primary" onClick={close}>
-          Done
-        </button>
       </div>
     </Modal>
   );

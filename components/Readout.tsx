@@ -4,6 +4,7 @@ import type { Run } from "@/engine/simulate";
 import { useSim } from "@/state/playback";
 import { Meter, Modal, fmt, reason, verdict } from "./common";
 import { Photons } from "./Photons";
+import { Words } from "./Words";
 
 /** Sifting at a glance: a bit for each photon kept, a dot for each thrown away. */
 function KeptBits({ run }: { run: Run }) {
@@ -47,7 +48,9 @@ export function Readout({
             <X size={16} />
           </button>
           <h2 className={abort ? "signal" : ""}>{verdict(s)}</h2>
-          <p>{reason(s, run.settings.threshold)}</p>
+          <p>
+            <Words>{reason(s, run.settings.threshold)}</Words>
+          </p>
           <div>
             <span className="muted">Error rate (QBER)</span>
             <b className={"mono rate" + (abort ? " signal" : "")}>

@@ -46,7 +46,10 @@ h3 {
   line-height: 1.25;
 }
 h1 {
-  font-size: var(--size-title);
+  font-size: var(--size-display);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 h2 {
   font-size: var(--size-body);
@@ -99,12 +102,10 @@ code {
 
 /* Controls */
 button,
-select,
 input {
   font: inherit;
 }
 button,
-select,
 summary,
 input[type="range"] {
   cursor: pointer;
@@ -123,14 +124,9 @@ button:active:not(:disabled) {
   transform: scale(0.97);
 }
 button:disabled,
-select:disabled,
-fieldset:disabled,
 .slider:has(input:disabled) {
   opacity: 0.5;
   cursor: default;
-}
-fieldset:disabled :disabled {
-  opacity: 1;
 }
 /* --hairline-hi is 1.8:1 on panels, too dim for a focus ring. */
 :focus-visible {
@@ -141,7 +137,6 @@ fieldset:disabled :disabled {
 .secondary,
 .quiet,
 .icon,
-select,
 input[type="number"] {
   min-height: 40px;
   padding: 0 var(--space-4);
@@ -179,33 +174,13 @@ input[type="number"] {
   color: var(--text);
 }
 .secondary:hover:not(:disabled),
-.icon:hover:not(:disabled),
-select:hover:not(:disabled) {
+.icon:hover:not(:disabled) {
   border-color: var(--text-muted);
 }
-.select {
-  display: flex;
-  align-items: center;
-  position: relative;
-  min-width: 80px;
-}
-.select svg {
-  position: absolute;
-  right: var(--space-2);
-  pointer-events: none;
-  color: var(--text-muted);
-}
-select,
 input[type="number"] {
   width: 100%;
   appearance: none;
-}
-select {
-  padding-right: var(--space-8);
-}
-input[type="number"] {
   font-family: var(--font-mono);
-  font-size: var(--size-label);
 }
 .switch {
   width: 40px;
@@ -241,36 +216,65 @@ input[type="number"] {
 .slider b {
   font-weight: 400;
 }
+.scale {
+  position: relative;
+  margin-top: var(--space-2);
+}
 input[type="range"] {
   appearance: none;
   display: block;
   width: 100%;
-  height: 16px;
-  margin-top: var(--space-2);
+  height: 24px;
   background: none;
 }
-input[type="range"]::-webkit-slider-runnable-track {
-  height: 1px;
-  background: var(--text-muted);
-}
-input[type="range"]::-moz-range-track {
-  height: 1px;
-  background: var(--text-muted);
+.scale input {
+  position: absolute;
+  inset: -2px 0;
 }
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 8px;
-  height: 16px;
-  margin-top: -8px;
-  border-radius: var(--radius);
-  background: currentColor;
+  height: 24px;
+  border: 2px solid var(--panel);
+  border-radius: 4px;
+  background: var(--text);
 }
 input[type="range"]::-moz-range-thumb {
   width: 8px;
-  height: 16px;
-  border: 0;
-  border-radius: var(--radius);
-  background: currentColor;
+  height: 24px;
+  border: 2px solid var(--panel);
+  border-radius: 4px;
+  background: var(--text);
+}
+
+/* Words. A mark beside a word shows the light it talks about. */
+.mark {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+.mark path {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.angle {
+  white-space: nowrap;
+}
+.angle .mark {
+  margin-left: 3px;
+}
+.discarded .mark {
+  opacity: 0.5;
+}
+.rise {
+  animation: rise 200ms ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 /* Shell */
@@ -282,23 +286,24 @@ header .wrap,
 .actions,
 .brand,
 nav,
-.title,
-.heading,
-.legend {
+.heading {
   display: flex;
   align-items: center;
 }
 header .wrap,
-.heading,
-.title {
+.heading {
   justify-content: space-between;
 }
 header .wrap {
   height: 64px;
   gap: var(--space-6);
 }
+.brand .mark {
+  width: 20px;
+  height: 20px;
+}
 .brand {
-  gap: var(--space-3);
+  gap: var(--space-2);
   font-size: var(--size-section);
   font-weight: 600;
 }
@@ -327,54 +332,39 @@ nav .chosen {
   flex-shrink: 0;
   gap: var(--space-2);
 }
-main {
-  padding-bottom: var(--space-16);
-}
-main.filled {
-  padding-bottom: 0;
-}
-.title {
-  margin-block: var(--space-4) 0;
-  gap: var(--space-6);
-}
-.title p {
-  max-width: 680px;
-  margin-top: var(--space-1);
-  font-size: var(--size-section);
-}
-/* A plate: one flat surface with room inside it, and no outline. */
-.panel {
-  --surface: var(--panel);
-  min-width: 0;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--panel);
-}
 .heading {
   padding: var(--space-3) var(--space-4);
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-/* Extra detail stays closed until someone asks for it. */
-.more {
-  margin-top: var(--space-12);
-}
-.more > summary span {
-  margin-left: var(--space-2);
-  color: var(--text-muted);
-}
 .words {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
   padding-top: var(--space-6);
 }
+.words > div {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: var(--space-4);
+}
+.words svg {
+  grid-row: span 2;
+  width: 40px;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.words .line {
+  stroke: var(--text-muted);
+}
+.words .ink {
+  stroke: var(--text);
+}
+.words .eve {
+  stroke: var(--signal);
+}
 .words dt {
+  font-size: var(--size-section);
   font-weight: 600;
 }
 .words dd {
@@ -383,14 +373,8 @@ main.filled {
 
 /* Scene. Scene.tsx sets --ax, --ex, --bx, --cy and --r. */
 .scene {
-  position: relative;
-  height: 336px;
-  overflow: hidden;
-}
-.scene.full {
   position: absolute;
   inset: 0;
-  height: auto;
 }
 .canvas {
   position: absolute;
@@ -470,32 +454,170 @@ main.filled {
 .flight.turning svg {
   transition: transform 200ms ease-out;
 }
+/* At a filter it fills the lens, so its line can be compared with the slots. */
+.flight.met {
+  width: max(48px, 0.92 * var(--r));
+  height: max(48px, 0.92 * var(--r));
+}
+.flight .slots {
+  position: absolute;
+  inset: 4px;
+  stroke: var(--text-muted);
+  stroke-width: 0.8;
+}
+.flight.met svg:not(.slots) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+}
+.note {
+  width: 260px;
+  font-size: var(--size-section);
+  text-align: center;
+}
+.note p {
+  color: var(--text);
+}
+/* The verdict on one photon, tied to the two filters it compares. */
+.ending {
+  position: absolute;
+  isolation: isolate;
+  top: calc(var(--cy) + 1.3 * var(--r) + 76px);
+  left: var(--ax);
+  width: calc(var(--bx) - var(--ax));
+  text-align: center;
+  color: var(--text);
+  pointer-events: none;
+}
+.ending > span {
+  display: inline-block;
+  max-width: calc(100% - 48px);
+  padding-inline: var(--space-4);
+  font-size: var(--size-caption);
+  line-height: 1.4;
+  text-wrap: balance;
+  background: var(--bg);
+}
+.ending small {
+  font-size: var(--size-section);
+  color: var(--text-muted);
+}
+.ending.alarm {
+  color: var(--signal);
+}
+.joined::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 14px;
+  border: 1px solid var(--text-muted);
+  border-top: 0;
+  animation: rise 200ms ease-out;
+}
 .flight.dropped svg {
   opacity: 0.25;
 }
 
-/* The simulator: one scene filling the window, with the page on top of it. */
+/* One scene fills the window. Each screen is a layer on top of it. */
 .theatre {
   position: relative;
   height: calc(100dvh - 64px);
   min-height: 640px;
   overflow: hidden;
 }
+.layer {
+  --from: 32px;
+}
+.layer.back {
+  --from: -32px;
+}
+.layer,
+.layer > section {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Layers let the mouse through to the orbs. Panels must take it back. */
+.result,
+dialog {
+  pointer-events: auto;
+}
+/* Moving between screens: words slide the way you are going, controls rise. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+.leaving :is(.intro, .says, .begin, .deckArea, .result) {
+  opacity: 0;
+  transform: translateX(calc(-1 * var(--from)));
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+.leaving .deckArea {
+  transform: translateY(12px);
+}
 .intro {
   position: absolute;
   top: var(--space-2);
   left: max(24px, (100% - 1200px) / 2);
-  width: min(100% - 48px, 600px);
+  width: min(100% - 48px, 1200px);
   pointer-events: none;
+  animation: enter 200ms ease-out;
+}
+.aside .intro {
+  width: min(70% - 72px, 100% - 452px);
 }
 .intro p {
-  margin-block: var(--space-1);
+  max-width: 960px;
+  text-wrap: pretty;
+  margin-block: var(--space-3) var(--space-1);
   font-size: var(--size-section);
 }
-.intro button {
+.intro .plain {
   pointer-events: auto;
   text-decoration: underline 1px var(--hairline-hi);
   text-underline-offset: 4px;
+}
+/* The opening. Large words above the same scene. */
+.opening :is(.says, .begin) {
+  width: min(100% - 48px, 860px);
+  margin-left: max(24px, (100% - 1200px) / 2);
+}
+.opening .says {
+  margin-top: var(--space-6);
+}
+.says {
+  min-height: 112px;
+}
+.says p {
+  font-size: var(--size-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-wrap: balance;
+  animation: rise 200ms ease-out;
+}
+.still .says p {
+  font-size: var(--size-title);
+}
+.begin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  margin-top: var(--space-6);
+  color: var(--text-muted);
+  animation: enter 200ms ease-out;
+}
+.begin button {
+  min-height: 48px;
+  pointer-events: auto;
 }
 .deckArea {
   position: absolute;
@@ -505,27 +627,24 @@ main.filled {
   align-items: center;
   gap: var(--space-3);
   pointer-events: none;
+  animation: rise 200ms ease-out;
 }
 .deckArea > * {
   pointer-events: auto;
 }
-.below {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
 .caption {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 56px;
   max-width: 820px;
   font-size: var(--size-caption);
   line-height: 1.4;
   text-align: center;
+  text-wrap: balance;
   color: var(--text);
 }
-.open .caption {
+.aside .caption {
   margin-right: calc(clamp(380px, 30%, 460px) + 24px);
 }
 .caption.alarm {
@@ -674,6 +793,10 @@ main.filled {
   stroke-width: 1.5;
 }
 .knob .lit {
+  stroke: var(--text);
+}
+/* Only the dial that sets how much Eve reads is hers. */
+.tap .knob .lit {
   stroke: var(--signal);
 }
 .knob circle {
@@ -739,21 +862,154 @@ main.filled {
 .result > p {
   margin-top: calc(-1 * var(--space-2));
 }
+/* Takes up no height, and stays put while the result scrolls. */
 .result .close {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
+  position: sticky;
+  top: calc(-1 * var(--space-2));
+  z-index: 1;
+  flex: none;
+  align-self: flex-end;
+  width: 40px;
+  height: 40px;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) -48px 0;
   border-color: transparent;
-  background: none;
+  background: var(--panel);
 }
+/* Stays in view when a short window makes the result scroll. */
 .next {
+  position: sticky;
+  bottom: calc(-1 * var(--space-6));
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: auto;
+  margin: auto 0 calc(-1 * var(--space-6));
+  padding-block: var(--space-2) var(--space-6);
+  background: var(--panel);
 }
 .next button {
   flex: 1;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-muted);
+}
+.facts dd {
+  font-size: var(--size-section);
+  color: var(--text);
+  text-align: right;
+}
+.facts .signal {
+  color: var(--signal);
+}
+/* Answers to experiments */
+.result > .asked {
+  margin: 0;
+  padding-right: var(--space-12);
+  color: var(--text-muted);
+}
+.asked + h2 {
+  margin-top: calc(-1 * var(--space-3));
+}
+.hundred {
+  margin: 0;
+}
+.hundred svg {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+}
+.hundred circle {
+  fill: var(--text-muted);
+}
+.hundred path {
+  stroke: var(--signal);
+  stroke-width: 2px;
+  fill: none;
+}
+.result table {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  white-space: normal;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.result caption {
+  padding-bottom: var(--space-2);
+  color: var(--text);
+  text-align: left;
+}
+.result th {
+  position: static;
+  background: none;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  font-size: var(--size-label);
+  font-weight: 400;
+  color: var(--text-muted);
+  text-align: left;
+}
+.result tbody tr {
+  border-top: 1px solid var(--hairline);
+}
+.result td {
+  padding: 0;
+  text-align: left;
+}
+.mix {
+  table-layout: fixed;
+}
+.mix td {
+  padding-block: var(--space-2);
+  line-height: 1.3;
+}
+.mix td b,
+.mix td span {
+  display: block;
+}
+.mix td b {
+  font-size: var(--size-section);
+}
+.mix td span {
+  font-size: var(--size-label);
+}
+.result tbody th {
+  font-size: var(--size-body);
+  color: var(--text);
+}
+.aim td {
+  height: 40px;
+}
+.aim td:last-child,
+.aim th:last-child {
+  width: 1%;
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.aim td:last-child {
+  font-size: var(--size-section);
+}
+.aim tbody th {
+  width: 1%;
+  padding-right: var(--space-4);
+}
+.aim svg {
+  display: block;
+  width: 100%;
+  height: 32px;
+  overflow: visible;
+}
+.aim line {
+  stroke: var(--hairline-hi);
+}
+.aim .goal {
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+.aim circle {
+  fill: var(--signal);
 }
 .rate {
   display: block;
@@ -808,14 +1064,8 @@ main.filled {
   width: 100%;
   min-height: 40px;
 }
-.shortcuts {
-  margin-top: var(--space-6);
-}
-kbd {
-  font-family: var(--font-mono);
-  color: var(--text);
-}
 .scroll {
+  position: relative;
   overflow: auto;
   scrollbar-color: var(--hairline-hi) var(--panel);
   scrollbar-width: thin;
@@ -850,38 +1100,6 @@ td button {
 .discarded {
   color: var(--text-muted);
 }
-.legend {
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  margin-top: var(--space-4);
-  font-size: var(--size-label);
-}
-.legend i {
-  display: inline-block;
-  width: 24px;
-  margin-right: var(--space-1);
-  border-top: 2px solid var(--text);
-  vertical-align: middle;
-}
-.legend .dashed {
-  border-top: 2px dashed var(--text-muted);
-}
-.charts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-6);
-  margin-top: var(--space-6);
-}
-.charts.one {
-  grid-template-columns: 1fr;
-}
-.charts > div {
-  min-width: 0;
-}
-.chart {
-  height: 200px;
-  margin-top: var(--space-3);
-}
 .placeholder {
   display: grid;
   place-items: center;
@@ -901,95 +1119,164 @@ dialog {
 dialog > div {
   padding: var(--space-6);
 }
+/* Stays put while the panel scrolls, so the close button is always in reach. */
 dialog .heading {
-  padding: 0;
-}
-dialog .heading h2 {
-  font-size: var(--size-caption);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-wrap: nowrap;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6))
+    calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-6) var(--space-2);
+  background: var(--panel);
 }
 dialog .icon {
   border-color: transparent;
   background: none;
 }
-dialog > div > .stack {
-  padding: var(--space-6) 0 0;
-}
 dialog.wide {
   width: min(100% - 32px, 820px);
 }
+dialog.wide:has(.runs) {
+  width: min(100% - 32px, 1200px);
+}
 dialog::backdrop {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
 }
-
-/* Experiments: the questions on the left, the bench on the right. */
-.lab {
-  display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
-  gap: var(--space-8);
-  margin-top: var(--space-8);
+dialog .heading h2 {
+  font-size: var(--size-title);
 }
-.experiments {
+/* A drawer sits where the result does, so the scene stays in view. */
+dialog.drawer {
+  position: fixed;
+  inset: 64px clamp(24px, (100% - 1200px) / 2, 33px) 124px auto;
+  width: clamp(380px, 30%, 460px);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-hi) var(--panel);
+  animation: pull 200ms ease-out;
+}
+/* Lessons have one more row of controls below. */
+.learn dialog.drawer {
+  bottom: 188px;
+}
+dialog.leaving {
+  transform: translateX(calc(100% + 33px));
+  transition: transform 200ms ease-out;
+}
+dialog.drawer::backdrop {
+  background: none;
+}
+@keyframes pull {
+  from {
+    transform: translateX(calc(100% + 33px));
+  }
+}
+.settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-6);
+  padding-top: var(--space-6);
 }
-.experiments button {
-  flex-direction: column;
-  align-items: start;
-  gap: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  text-align: left;
+.setting p {
+  margin-top: var(--space-2);
 }
-.experiments b {
+.setting .choice > span,
+.setting .slider > span,
+.setting .dial > span,
+.setting .flex > span {
+  font-size: var(--size-section);
+  color: var(--text);
+}
+.setting .choice > span {
+  margin-bottom: var(--space-2);
+}
+.setting .choice > div {
+  display: flex;
+}
+.setting .choice button {
+  flex: 1;
+}
+.setting .dial {
+  gap: var(--space-4);
+}
+.setting .dial b,
+.setting .slider b {
+  font-size: var(--size-caption);
+}
+.seed {
+  display: block;
+  margin-top: var(--space-3);
+}
+.advanced summary {
   font-size: var(--size-section);
   color: var(--text-muted);
 }
-.experiments span {
-  color: var(--text-muted);
-}
-.experiments button:hover b,
-.experiments [aria-pressed="true"] b {
+.advanced summary:hover,
+.advanced[open] summary {
   color: var(--text);
 }
-.experiments [aria-pressed="true"] {
-  background: var(--panel-raised);
+.advanced[open] > div {
+  animation: rise 200ms ease-out;
 }
-.benchTop {
+
+/* Experiments. The list ends where shelfWidth in Scene.tsx says it does. */
+.questions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  padding: var(--space-6) var(--space-8) 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 256px;
+  margin: var(--space-4) 0 0 calc(-1 * var(--space-4));
 }
-.benchTop h2 {
-  font-size: var(--size-caption);
+.questions button {
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  text-align: left;
+  pointer-events: auto;
 }
-.bench .scene {
-  height: 256px;
+.questions b {
+  font-size: var(--size-section);
+  color: var(--text-muted);
 }
-.benchResult {
-  min-height: 160px;
-  padding: var(--space-4) var(--space-8) var(--space-8);
+.questions span {
+  color: var(--text-muted);
 }
-.outcome {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: var(--space-12);
+.questions button:hover:not(:disabled) b,
+.questions [aria-pressed="true"] b {
+  color: var(--text);
 }
-.outcome h3 {
-  margin-bottom: var(--space-2);
-  font-size: var(--size-caption);
+.questions [aria-pressed="true"] {
+  background: var(--panel);
+}
+.lab .caption {
+  margin-left: 272px;
+}
+.setup {
+  display: flex;
+  flex: 1;
+  gap: var(--space-4) var(--space-12);
+  padding-left: var(--space-6);
+}
+.setup dt {
+  font-size: var(--size-label);
+  color: var(--text-muted);
+}
+.setup dd {
+  font-size: var(--size-section);
+  white-space: nowrap;
 }
 .runs {
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-}
-.runs p {
-  max-width: 560px;
+  display: grid;
+  gap: var(--space-4);
 }
 .runs .scroll {
-  max-height: 336px;
+  max-height: 50dvh;
 }
 .runs th {
   background: var(--panel);
@@ -1000,33 +1287,36 @@ dialog::backdrop {
 }
 
 /* Lessons */
-/* Every lesson has the same height, so Next never moves. */
-.learn .title {
-  min-height: 88px;
-  align-items: start;
-}
-.lesson {
-  min-height: 544px;
-}
-.stripArea {
-  height: 336px;
-}
 .deck {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-4) var(--space-6);
+  gap: var(--space-3) var(--space-6);
+  min-height: 88px;
+  padding: var(--space-2) var(--space-6);
   border-radius: var(--radius);
   background: var(--panel);
 }
-.deck.wide {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  gap: var(--space-12);
-  width: min(100%, 820px);
+.deck {
+  max-width: 100%;
+}
+.deck > .primary {
+  align-self: center;
+}
+.deck > .plain {
+  align-self: center;
+  text-decoration: underline 1px var(--hairline-hi);
+  text-underline-offset: 4px;
+}
+.expect {
+  width: 384px;
+  max-width: 100%;
+}
+.expect > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .choice > span,
 .reads > span {
@@ -1074,64 +1364,84 @@ dialog::backdrop {
   font-size: var(--size-caption);
 }
 .maths {
-  max-width: 680px;
-  text-align: center;
-}
-.maths summary {
-  color: var(--text-muted);
-}
-.maths p {
-  margin-top: var(--space-2);
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-6);
 }
 .maths code {
+  font-size: var(--size-section);
   color: var(--text);
 }
-.stripArea {
+/* Sixteen photons land on the beam, and those that do not match drop away. */
+.haul {
+  position: absolute;
+  top: var(--cy);
+  left: calc(var(--ax) + 1.3 * var(--r));
+  width: calc(var(--bx) - var(--ax) - 2.6 * var(--r));
   display: grid;
-  align-items: center;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 4px;
+  transform: translateY(-50%);
+}
+.haul span {
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--surface);
+  animation: land 400ms ease-out backwards;
+}
+.haul .lost {
+  opacity: 0.25;
+  transform: translateY(48px);
+  animation: lose 1600ms ease-out backwards;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateX(-160px);
+  }
+}
+@keyframes lose {
+  from {
+    opacity: 0;
+    transform: translateX(-160px);
+  }
+  25%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
 }
 .strip {
   min-width: 0;
   overflow-x: auto;
 }
 .strip table {
-  min-width: 880px;
-  table-layout: fixed;
-  font-size: var(--size-caption);
+  width: auto;
+  font-size: var(--size-section);
 }
 .strip th,
 .strip td {
-  height: 64px;
+  height: 24px;
+  min-width: 32px;
+  padding: 0;
   border: 0;
 }
 .strip th {
   position: static;
-  width: 128px;
+  padding-right: var(--space-4);
   background: none;
   text-align: left;
-  font-size: var(--size-section);
-  color: inherit;
-}
-.strip td {
-  color: var(--text-muted);
+  font-size: var(--size-body);
 }
 .strip td.match {
-  border-inline: 2px solid var(--bg);
   background: var(--panel-raised);
-  color: inherit;
-}
-.strip tr:first-child .match {
-  border-radius: var(--radius) var(--radius) 0 0;
-}
-.strip tr:last-child .match {
-  border-radius: 0 0 var(--radius) var(--radius);
 }
 .foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  margin-top: var(--space-6);
+  width: min(100%, 1200px);
 }
 .rail {
   display: flex;
@@ -1153,21 +1463,98 @@ dialog::backdrop {
   color: var(--text);
 }
 
-@media (max-width: 980px) {
-  .title {
-    flex-wrap: wrap;
+/* Not enough room for both readouts on one line. */
+@media (max-width: 1180px) and (min-width: 1001px) {
+  .progress > div {
+    flex-direction: column;
+    gap: 0;
   }
-  .lab {
-    grid-template-columns: minmax(0, 1fr);
+}
+/* Short windows, such as a laptop zoomed to 125%. */
+@media (max-height: 700px) and (min-width: 1001px) {
+  .theatre {
+    min-height: 520px;
   }
-  .experiments {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  h1 {
+    font-size: var(--size-title);
+  }
+  .intro p {
+    margin-top: var(--space-1);
+  }
+  .says {
+    min-height: 0;
+  }
+  .says p {
+    font-size: var(--size-readout);
+  }
+  .opening .says {
+    margin-top: var(--space-2);
+  }
+  .begin {
+    margin-top: var(--space-4);
+  }
+  .deckArea {
+    bottom: 16px;
+    gap: var(--space-2);
+  }
+  .console {
+    padding-block: var(--space-2);
+  }
+  .questions {
+    margin-top: var(--space-2);
+  }
+  .questions button {
+    padding-block: 4px;
+    line-height: 1.4;
+  }
+  .result,
+  dialog.drawer {
+    bottom: 104px;
+  }
+  .learn dialog.drawer {
+    bottom: 168px;
+  }
+  .result {
+    gap: var(--space-3);
+  }
+  .result h2 {
+    font-size: var(--size-caption);
+  }
+  .kept {
+    line-height: 20px;
+  }
+  .mix td {
+    padding-block: 0;
+  }
+  .aim td {
+    height: 28px;
+  }
+  .aim svg {
+    height: 24px;
   }
 }
 @media (max-width: 1000px) {
   .theatre {
     min-height: 780px;
+  }
+  .theatre:is(.learn, .lab) {
+    min-height: 940px;
+  }
+  .questions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: auto;
+    margin-inline: 0;
+  }
+  .lab .caption {
+    margin-left: 0;
+  }
+  .setup {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    order: -1;
+    padding: 0;
   }
   .console {
     flex-wrap: wrap;
@@ -1181,7 +1568,7 @@ dialog::backdrop {
   .deckArea {
     inset: auto 16px 16px;
   }
-  .open .caption {
+  .aside .caption {
     margin-right: 0;
   }
   .result {
@@ -1191,8 +1578,40 @@ dialog::backdrop {
     border-radius: var(--radius) var(--radius) 0 0;
     transform: translateY(100%);
   }
+  .aside .intro {
+    width: calc(100% - 48px);
+  }
+  dialog.drawer,
+  .learn dialog.drawer {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 60dvh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    animation-name: lift;
+  }
+  dialog.leaving {
+    transform: translateY(100%);
+  }
+  @keyframes lift {
+    from {
+      transform: translateY(100%);
+    }
+  }
 }
 @media (max-width: 720px) {
+  h1,
+  .says p {
+    font-size: var(--size-title);
+    line-height: 1.25;
+  }
+  .opening :is(.says, .begin) {
+    width: calc(100% - 32px);
+    margin-left: 16px;
+  }
+  .aside .intro {
+    width: calc(100% - 32px);
+  }
   .intro {
     left: 16px;
     width: calc(100% - 32px);
@@ -1216,27 +1635,36 @@ dialog::backdrop {
   nav {
     gap: var(--space-4);
   }
-  .charts,
-  .outcome,
-  .deck.wide,
-  .words {
-    grid-template-columns: 1fr;
-  }
-  .outcome,
-  .deck.wide {
-    gap: var(--space-6);
-  }
-  .experiments button {
+  .questions button {
     justify-content: start;
     padding: var(--space-2) var(--space-3);
   }
-  .benchTop {
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-4) 0;
+  .deck:has(.strip) {
+    padding-inline: var(--space-2);
   }
-  .benchResult {
-    padding: var(--space-4);
+  .strip th,
+  .strip td {
+    min-width: 15px;
+    font-size: var(--size-label);
+  }
+  .strip th {
+    padding-right: var(--space-2);
+  }
+  /* No room between the orbs, so the photons land above them. */
+  .note {
+    width: 30vw;
+    font-size: var(--size-body);
+  }
+  .ending {
+    top: calc(var(--cy) + 1.3 * var(--r) + 124px);
+  }
+  .ending > span {
+    font-size: var(--size-section);
+  }
+  .haul {
+    top: calc(var(--cy) - 2 * var(--r));
+    left: 16px;
+    width: calc(100% - 32px);
   }
   .foot {
     gap: var(--space-3);

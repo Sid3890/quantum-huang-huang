@@ -28,8 +28,10 @@ const contours = [
   }),
 ];
 
-/** Four depths and the passing photon, as x, y, size. Reused every frame. */
-const groups: number[][] = [[], [], [], [], []];
+/** Four depths, the passing photon, and specks of the four lights. Reused every frame. */
+const groups: number[][] = Array.from({ length: 9 }, () => []);
+const PULSE = 4,
+  SPECKS = 5;
 
 export interface Orb {
   x: number;
@@ -42,10 +44,14 @@ export interface Orb {
   ink: string;
   /** 0 is absent, 1 is solid. */
   show: number;
+  /** How much it blocks the beam behind it, 0 to 1. Dimming does not change this. */
+  solid: number;
   /** 0 to 1 while pointed at. */
   lit: number;
   /** 0 to 1 while the orb draws itself. */
   grow: number;
+  /** Scatters the four colors of light over the surface. */
+  specks: boolean;
   /** Angle of the filter in the lens. */
   filter: number;
   /** A photon's color sweeping across, 0 to 1. */
@@ -119,15 +125,24 @@ export function drawOrb(
       size =
         (near ? 0.85 + depth * 0.75 : 0.8) * swell * grain * (1 + lit * 0.25);
     groups[
-      Math.abs(x1 - front) < 0.17 ? 4 : Math.min(3, Math.floor(depth * 4))
+      Math.abs(x1 - front) < 0.17
+        ? PULSE
+        : orb.specks && i % 6 === 0
+          ? SPECKS + ((i / 6) % 4)
+          : Math.min(3, Math.floor(depth * 4))
     ].push(x + x1 * r - size / 2, y + y2 * r - size / 2, size);
   }
   groups.forEach((g, i) => {
     if (!g.length) return;
-    ctx.fillStyle = i === 4 ? pulse!.color : ink;
+    ctx.fillStyle =
+      i >= SPECKS
+        ? lightColor(inks, (i - SPECKS) * 45)
+        : i === PULSE
+          ? pulse!.color
+          : ink;
     ctx.globalAlpha =
       show *
-      (i === 4 ? (near ? 1 : 0.5) : near ? 1 - i * 0.12 : 0.5 - i * 0.09);
+      (i >= PULSE ? (near ? 1 : 0.5) : near ? 1 - i * 0.12 : 0.5 - i * 0.09);
     for (let k = 0; k < g.length; k += 3)
       ctx.fillRect(g[k], g[k + 1], g[k + 2], g[k + 2]);
   });
@@ -180,14 +195,11 @@ function drawRing(
 }
 
 /** The filter: a ruled disc. Its two heavy lines are the angles it lets through. */
-function drawLens(
-  ctx: CanvasRenderingContext2D,
-  { x, y, r, show, grow, ink, filter, time }: Orb,
-  inks: Inks,
-) {
+function drawLens(ctx: CanvasRenderingContext2D, orb: Orb, inks: Inks) {
+  const { x, y, r, show, grow, ink, filter, time } = orb;
   const R = r * LENS * Math.min(1, grow * 1.4),
     squash = 0.95 + 0.05 * Math.cos(time * 0.5);
-  const solid = Math.max(0, (show - 0.25) / 0.75);
+  const solid = Math.max(0, (orb.solid - 0.25) / 0.75);
   const px = (a: number, k: number) => x + Math.cos(a) * k * squash,
     py = (a: number, k: number) => y - Math.sin(a) * k;
   ctx.beginPath();

@@ -23,7 +23,7 @@ export interface Settings {
   changes?: { at: number; eve: boolean }[];
 }
 export const defaults: Settings = {
-  count: 100,
+  count: 500,
   eve: true,
   interception: 100,
   noise: 0,

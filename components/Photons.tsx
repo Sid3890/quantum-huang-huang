@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useSim } from "@/state/playback";
 import { fmt } from "./common";
 import { filter, story } from "./story";
+import { Sign, Words } from "./Words";
 
 const RECENT = 40;
 export function Photons() {
@@ -46,8 +47,12 @@ export function Photons() {
                     </button>
                   </td>
                   <td className="alice">{p.alice.bit}</td>
-                  <td className="alice">{filter[p.alice.basis]}</td>
-                  <td className="bob">{filter[p.bob.basis]}</td>
+                  <td className="alice">
+                    <Sign sign={filter[p.alice.basis]} />
+                  </td>
+                  <td className="bob">
+                    <Sign sign={filter[p.bob.basis]} />
+                  </td>
                   <td className="bob">
                     <span className={p.error ? "error" : ""}>{p.readout}</span>
                   </td>
@@ -60,7 +65,9 @@ export function Photons() {
                 </tr>
                 {open === p.id && (
                   <tr className="note">
-                    <td colSpan={6}>{story(p)}</td>
+                    <td colSpan={6}>
+                      <Words>{story(p)}</Words>
+                    </td>
                   </tr>
                 )}
                 {changes.has(p.id) && (

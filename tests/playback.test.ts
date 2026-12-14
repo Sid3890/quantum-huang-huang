@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { defaults, simulate } from "../engine/simulate";
 import { useSim } from "../state/playback";
 import { duration, frameAt, SLOW } from "../state/timeline";
+import { notes } from "../components/story";
 
 const sim = () => useSim.getState();
 afterEach(() => useSim.setState(useSim.getInitialState(), true));
@@ -17,7 +18,7 @@ it("plays, pauses, resumes and finishes", () => {
   expect(sim()).toMatchObject({ status: "paused", sent: 1 });
   sim().toggle();
   sim().tick(60000);
-  expect(sim()).toMatchObject({ status: "done", sent: 100 });
+  expect(sim()).toMatchObject({ status: "done", sent: 500 });
 });
 it("sends exactly one photon per step", () => {
   for (let i = 1; i <= SLOW + 2; i++) {
@@ -30,7 +31,7 @@ it("keeps every run short, however many photons it has", () => {
   for (const count of [20, 100, 1000]) {
     const { photons } = simulate({ ...defaults, count, seed: 5 });
     const total = photons.reduce((t, p) => t + duration(p, count, false), 0);
-    expect(total).toBeLessThan(26000);
+    expect(total).toBeLessThan(48000);
   }
 });
 it("applies Eve from the next photon and keeps earlier ones unchanged", () => {
@@ -62,9 +63,46 @@ it("moves each photon from Alice to Bob and ends on Bob's angle", () => {
   const { photons } = simulate({ ...defaults, seed: 4 });
   for (const p of photons) {
     expect(frameAt(p, 0)).toMatchObject({ x: 0, angle: p.alice.angle });
-    const end = frameAt(p, 10000);
+    const end = frameAt(p, 30000);
     expect(end).toMatchObject({ phase: "read", x: 1 });
     expect((end.angle - p.bob.angle) % 180).toBeCloseTo(0);
-    expect(frameAt(p, 3000)).toMatchObject({ phase: "eve", x: 0.5 });
+    expect(frameAt(p, 5000)).toMatchObject({ phase: "eve", x: 0.5 });
   }
+});
+it("tells how every kind of photon ends", () => {
+  const seen: Record<string, string> = {};
+  for (const eve of [true, false])
+    for (const p of simulate({ ...defaults, eve, noise: eve ? 0 : 20, seed: 3 })
+      .photons) {
+      const { ending, lines, who } = notes(p, "read", true);
+      expect(who).toBeUndefined();
+      expect(!!lines.Eve).toBe(eve);
+      const kind = !p.match
+        ? "lost"
+        : !p.error
+          ? "kept"
+          : eve
+            ? "eve"
+            : "noise";
+      seen[kind] ??= ending!;
+      expect(ending).toBe(seen[kind]);
+    }
+  expect(seen).toEqual({
+    lost: "Different filters. Thrown away.",
+    kept: "Same filter. Kept.",
+    eve: "Same filter, so it is kept. But the bit is wrong: Eve changed the light.",
+    noise:
+      "Same filter, so it is kept. But the bit is wrong: noise flipped it.",
+  });
+});
+it("lets the photon rest against a filter before it turns", () => {
+  const p = simulate({ ...defaults, seed: 4 }).photons.find(
+    (p) => p.eve!.angle !== p.alice.angle,
+  )!;
+  expect(frameAt(p, 5500)).toMatchObject({
+    phase: "eve",
+    angle: p.alice.angle,
+    settled: false,
+  });
+  expect(frameAt(p, 8000).settled).toBe(true);
 });

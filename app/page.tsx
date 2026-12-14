@@ -1,115 +1,115 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Result } from "@/state/export";
 import { useSim } from "@/state/playback";
-import { Dust } from "@/components/Dust";
 import { Channel } from "@/components/Channel";
-import { Modal } from "@/components/common";
+import { Dust } from "@/components/Dust";
 import { Lab } from "@/components/Lab";
 import { Learn } from "@/components/Learn";
+import { Opening } from "@/components/Opening";
+import { SEEN } from "@/components/Scene";
+import { Theatre } from "@/components/Stage";
+import { Mark } from "@/components/Words";
 
-const glossary = [
-  [
-    "Photon",
-    "A single particle of light. Each one carries one bit, a 0 or a 1.",
-  ],
-  [
-    "Filter (basis)",
-    "The way a photon is prepared or measured: upright (+) or diagonal (×). The wrong filter gives a random answer.",
-  ],
-  [
-    "Keeping matches (sifting)",
-    "Alice and Bob compare filters, not bits. They keep only the photons where both used the same one.",
-  ],
-  [
-    "Error rate (QBER)",
-    "How often Alice and Bob disagree on photons they kept. Full spying pushes it to about 25%.",
-  ],
-  [
-    "BB84",
-    "The name of this method. Charles Bennett and Gilles Brassard published it in 1984.",
-  ],
-];
-const views = { sim: "Simulator", learn: "How it works", lab: "Experiments" };
-type View = keyof typeof views;
+const never = () => () => {};
+/** How long the old screen takes to clear. Matches .leaving in the stylesheet. */
+const LEAVE = 150;
+const order = ["open", "sim", "learn", "lab"] as const;
+type View = (typeof order)[number];
+const names = { sim: "Simulator", learn: "How it works", lab: "Experiments" };
+
 export default function Page() {
-  const [view, setView] = useState<View>("sim"),
-    [words, explain] = useState(false);
-  const open = (next: View) => {
+  const seen = useSyncExternalStore<boolean | null>(
+    never,
+    () => !!sessionStorage.getItem(SEEN),
+    () => null,
+  );
+  const [chosen, choose] = useState<View | null>(null),
+    [next, leaveFor] = useState<View | null>(null),
+    [back, setBack] = useState(false),
+    [results, setResults] = useState<Result[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The opening plays once per visit. Until the browser answers, show neither.
+  const view = chosen ?? (seen === null ? null : seen ? "sim" : "open");
+  const at = view ? order.indexOf(view) : 0;
+
+  function go(to: View) {
     const { status, toggle } = useSim.getState();
-    if (next !== "sim" && status === "running") toggle();
-    setView(next);
-    window.scrollTo(0, 0);
-  };
+    if (to !== "sim" && status === "running") toggle();
+    setBack(order.indexOf(to) < at);
+    leaveFor(to);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      sessionStorage.setItem(SEEN, "1");
+      choose(to);
+      leaveFor(null);
+      window.scrollTo(0, 0);
+    }, LEAVE);
+  }
   useEffect(() => {
-    if (view !== "sim") return;
+    // Enter, Space or Escape skips the opening.
+    if (next || view !== "open") return;
     const press = (e: KeyboardEvent) => {
       const busy =
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        document.querySelector("dialog[open]") ||
         (e.target as HTMLElement).closest?.(
           "button, input, select, summary, a, [tabindex]",
         );
-      if (busy) return;
-      const { toggle, step, reset } = useSim.getState();
-      const action = { " ": toggle, ArrowRight: step, r: reset, R: reset }[
-        e.key
-      ];
-      if (!action) return;
-      e.preventDefault();
-      action();
+      if (e.key === "Escape" || (!busy && [" ", "Enter"].includes(e.key))) {
+        e.preventDefault();
+        go("sim");
+      }
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [view]);
+  });
   return (
     <>
       <Dust />
       <header>
         <div className="wrap">
-          <div className="brand">
+          <button
+            className="brand"
+            title="Play the opening again"
+            onClick={() => go("open")}
+          >
+            <Mark angles={[0, 45, 90, 135]} />
             Qubit<span>Quantum cryptography, step by step</span>
-          </div>
+          </button>
           <nav>
-            {(Object.keys(views) as View[]).map((v) => (
+            {(Object.keys(names) as (keyof typeof names)[]).map((v) => (
               <button
                 key={v}
-                className={v === view ? "chosen" : ""}
+                className={v === (next ?? view) ? "chosen" : ""}
                 aria-current={v === view ? "page" : undefined}
-                onClick={() => open(v)}
+                onClick={() => v !== view && go(v)}
               >
-                {views[v]}
+                {names[v]}
               </button>
             ))}
           </nav>
         </div>
       </header>
-      <main className={view === "sim" ? "filled" : ""}>
-        <div hidden={view !== "sim"}>
-          <Channel explain={() => explain(true)} />
-        </div>
-        <div className="wrap" hidden={view !== "lab"}>
-          <Lab active={view === "lab"} />
-        </div>
-        {view === "learn" && <Learn finish={() => open("sim")} />}
+      <main>
+        <Theatre at={at} className={view ?? ""}>
+          <div
+            key={view}
+            className={
+              "layer" + (back ? " back" : "") + (next ? " leaving" : "")
+            }
+            inert={!!next}
+          >
+            {view === "open" && <Opening start={() => go("sim")} />}
+            {view === "sim" && <Channel />}
+            {view === "learn" && <Learn finish={() => go("sim")} />}
+            {view === "lab" && (
+              <Lab results={results} setResults={setResults} />
+            )}
+          </div>
+        </Theatre>
       </main>
-      {words && (
-        <Modal title="What the words mean" close={() => explain(false)}>
-          <dl className="words">
-            {glossary.map(([term, meaning]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{meaning}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="shortcuts">
-            Keyboard: <kbd>Space</kbd> play or pause, <kbd>→</kbd> send one,{" "}
-            <kbd>R</kbd> reset
-          </p>
-        </Modal>
-      )}
     </>
   );
 }

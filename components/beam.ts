@@ -10,8 +10,8 @@ export interface Beam {
   swing: number;
   flow: number;
   time: number;
-  /** How much of the light Eve reads, 0 to 1. */
-  eve: number;
+  /** How badly Eve disturbs the light, 0 to 1. */
+  damage: number;
   /** Channel noise, 0 to 1. */
   noise: number;
   grow: number;
@@ -35,7 +35,7 @@ export function drawBeam(
     const length = xs[side + 1] - xs[side],
       steps = Math.min(100, Math.max(50, Math.round(length / 5))),
       end = Math.min(1, Math.max(0, grow * 2 - side)),
-      fray = side ? beam.eve : 0;
+      fray = side ? beam.damage : 0;
     if (!end) continue;
     for (let f = 0; f < 4; f++) {
       const angle = f * 45,
@@ -75,7 +75,8 @@ export function drawBeam(
         ctx.lineTo(...point(v, 1, 0));
       }
       ctx.strokeStyle = lightColor(inks, angle);
-      ctx.globalAlpha = (fray ? 0.12 : 0.26) * (1 - hold * 0.6 * (1 - near));
+      ctx.globalAlpha =
+        (fray ? 0.12 : 0.26) * (1 - hold * 0.3) * (1 - hold * 0.6 * (1 - near));
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
@@ -103,6 +104,8 @@ export function drawBeam(
           : lightColor(inks, swapped ? angle + 45 * (k % 4) : angle);
         ctx.globalAlpha =
           (k === 0 ? 0.95 : strand > 0 ? 0.5 : 0.28) *
+          // Steps back while one photon is explained.
+          (1 - hold * 0.3) *
           (1 - hold * 0.55 * (1 - near));
         ctx.lineWidth = k === 0 ? 1.7 - fray * 0.5 : 0.9;
         ctx.stroke();

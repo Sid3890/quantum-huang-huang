@@ -1,25 +1,37 @@
 import { useEffect, useState } from "react";
 import { useSim } from "@/state/playback";
-import { isSlow } from "@/state/timeline";
-import { Console } from "./Controls";
+import { frameAt, isSlow } from "@/state/timeline";
+import { Console, SettingsDrawer } from "./Controls";
+import { Glossary } from "./Glossary";
 import { type Name } from "./Scene";
 import { verdict } from "./common";
 import { Readout } from "./Readout";
-import { Stage, Traveller, about } from "./Stage";
-import { caption } from "./story";
+import { Shot, Traveller, about } from "./Stage";
+import { Caption, Words } from "./Words";
+import { caption, notes } from "./story";
 
+type Sim = ReturnType<typeof useSim.getState>;
+/** Between photons, the last one stays explained. */
+const resting = (s: Sim) => s.status === "paused" && !s.elapsed && s.sent > 0;
+/** The photon being explained step by step, if any. */
+const explained = (s: Sim) => {
+  if (!s.run || s.status === "done") return null;
+  if (resting(s)) return s.run.photons[s.sent - 1];
+  return isSlow(s.sent, s.stepping) ? (s.run.photons[s.sent] ?? null) : null;
+};
+const frameOf = (s: Sim) => {
+  const p = explained(s);
+  return p && frameAt(p, resting(s) ? Infinity : s.elapsed);
+};
 const useFilter = (name: "alice" | "eve" | "bob") =>
   useSim((s) => {
-    const p = s.run?.photons[Math.min(s.sent, s.settings.count - 1)];
+    const p =
+      explained(s) ?? s.run?.photons[Math.min(s.sent, s.settings.count - 1)];
     return !p || s.status === "done" ? null : (p[name]?.basis ?? null);
   });
 
 function Flight() {
-  const photon = useSim((s) => {
-    const p = s.run?.photons[s.sent];
-    const waiting = s.status === "paused" && !s.elapsed;
-    return p && !waiting && isSlow(s.sent, s.stepping) ? p : null;
-  });
+  const photon = useSim((s) => (resting(s) ? null : explained(s)));
   const elapsed = useSim((s) => (photon ? s.elapsed : 0));
   return photon && <Traveller photon={photon} elapsed={elapsed} />;
 }
@@ -39,11 +51,14 @@ function Clock() {
   }, [running]);
   return null;
 }
-export function Channel({ explain }: { explain: () => void }) {
+export function Channel() {
+  const [drawer, pull] = useState<"settings" | "words" | null>(null);
   const eve = useSim((s) => s.settings.eve && s.settings.interception > 0);
-  const line = useSim((s) =>
-    caption(s.run, s.sent, s.elapsed, s.stepping, s.status === "paused"),
-  );
+  const line = useSim((s) => caption(s.run, s.sent));
+  const photon = useSim(explained),
+    phase = useSim((s) => frameOf(s)?.phase),
+    settled = useSim((s) => !!frameOf(s)?.settled);
+  const told = photon && phase ? notes(photon, phase, settled) : null;
   const run = useSim((s) => (s.status === "done" ? s.run : null));
   const abort = run?.summary.decision === "Exchange aborted";
   const filters = {
@@ -53,30 +68,58 @@ export function Channel({ explain }: { explain: () => void }) {
   };
   const [hint, setHint] = useState<Name | null>(null),
     [closed, close] = useState<typeof run>(null);
-  const open = !!run && closed !== run;
+  const open = !!run && closed !== run && !drawer;
   return (
-    <section
-      aria-label="Simulation"
-      className={"theatre" + (open ? " open" : "") + (eve ? "" : " alone")}
-    >
+    <section aria-label="Simulation" className={open ? "open" : ""}>
       <Clock />
-      <Stage
-        full
+      <Shot
         active={hint}
+        subject={told?.who}
+        notes={told?.lines}
         filters={filters}
-        aside={open}
+        aside={open || !!drawer}
+        away={!eve}
         hint={setHint}
-        roles={{ Eve: eve ? "Is listening in" : "Is away" }}
       >
-        <Flight />
-      </Stage>
-      <div className="intro">
+        {/* One wrapper, so the scene always gets the same kind of child. */}
+        <>
+          {told && photon && (
+            <p
+              key={photon.id}
+              className={
+                "ending" +
+                (told.ending ? " joined" : "") +
+                (told.alarm ? " alarm" : "")
+              }
+            >
+              <span key={told.ending ?? told.passing} className="rise">
+                {told.ending ? (
+                  <Words>{told.ending}</Words>
+                ) : (
+                  <small>
+                    Photon {photon.id}
+                    {told.passing && (
+                      <>
+                        . <Words>{told.passing}</Words>
+                      </>
+                    )}
+                  </small>
+                )}
+              </span>
+            </p>
+          )}
+          <Flight />
+        </>
+      </Shot>
+      <div className="intro" data-words>
         <h1>Can Alice and Bob tell if someone is listening?</h1>
         <p>
-          Alice sends Bob a secret key, one particle of light at a time. Spying
-          on the light changes it, and that leaves errors they can find.
+          <Words>
+            Alice sends Bob a secret key, one photon at a time. If Eve, the
+            eavesdropper, reads the light, she leaves errors they can find.
+          </Words>
         </p>
-        <button className="plain" onClick={explain}>
+        <button className="plain" onClick={() => pull("words")}>
           What do these words mean?
         </button>
       </div>
@@ -84,12 +127,18 @@ export function Channel({ explain }: { explain: () => void }) {
         {run ? verdict(run.summary) : ""}
       </p>
       <div className="deckArea">
-        <p className={"caption" + (abort && !hint ? " alarm" : "")}>
-          {hint ? about[hint] : open ? "" : line}
-        </p>
-        <Console result={run && !open ? () => close(null) : undefined} />
+        <Caption alarm={abort && !hint}>
+          {/* The notes already explain each person, and use this space. */}
+          {told ? "" : hint ? about[hint] : open ? "" : line}
+        </Caption>
+        <Console
+          result={run && !open ? () => close(null) : undefined}
+          settings={() => pull("settings")}
+        />
       </div>
       <Readout run={run} open={open} close={() => close(run)} />
+      {drawer === "settings" && <SettingsDrawer close={() => pull(null)} />}
+      {drawer === "words" && <Glossary close={() => pull(null)} />}
     </section>
   );
 }
